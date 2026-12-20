@@ -10,7 +10,7 @@
 			<key>footerText</key>
 			<string>После включения или отключения перезапустите интерфейс.</string>
 			<key>label</key>
-			<string>OS Experience</string>
+			<string>OS Experience6</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -142,10 +142,10 @@
 			<key>footerText</key>
 			<string>Evan Swick · Адаптация функций 1.0.7 для ядра 0.8.0</string>
 			<key>label</key>
-			<string>OS Experience · iOS 6</string>
+			<string>OS Experience6</string>
 		</dict>
 	</array>
 	<key>title</key>
-	<string>OS Experience</string>
+	<string>OS Experience6</string>
 </dict>
 </plist>

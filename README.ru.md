@@ -1,7 +1,5 @@
-# OS Experience для iOS 6
+# OS Experience6
 
-[English](README.md) · [Сборка](BUILD.txt) · [Примечания к выпуску](RELEASE.md)
+Оконный режим для iPad с iOS 6.1.x.
 
-В основе лежит версия 0.8.0 для iOS 6. Из версии 1.0.7 перенесены настройки, привязка окон к краям и выбор рабочего стола по миниатюре. Интерфейс настроек на русском языке.
-
-[Оригинальный проект Эвана Свика](https://github.com/eswick/osexperience) · [Лицензия MIT](LICENSE) · [Сторонние компоненты](NOTICES.txt)
+[Установить через Cydia](https://badrob0t.github.io/cydia/) · [English](README.md) · [Оригинал](https://github.com/eswick/osexperience)

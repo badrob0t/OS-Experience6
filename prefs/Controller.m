@@ -15,7 +15,7 @@
     return [self valueForKey:@"_specifiers"];
 }
 - (void)notice:(NSString *)message confirm:(BOOL)confirm {
-    UIAlertView *a=[[UIAlertView alloc] initWithTitle:@"OS Experience" message:message delegate:self cancelButtonTitle:@"Закрыть" otherButtonTitles:nil];
+    UIAlertView *a=[[UIAlertView alloc] initWithTitle:@"OS Experience6" message:message delegate:self cancelButtonTitle:@"Закрыть" otherButtonTitles:nil];
     if(confirm) [a addButtonWithTitle:@"Перезапустить"];
     [a show]; [a release];
 }

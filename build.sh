@@ -17,7 +17,7 @@ stage=$(mktemp -d obj/pkg.XXXXXX)
 cp -R layout/ "$stage/"
 dest="$stage/Library/MobileSubstrate/DynamicLibraries"
 mkdir -p "$dest" "$stage/usr/share/doc/com.eswick.osexperience"
-cp LICENSE "$stage/usr/share/doc/com.eswick.osexperience/copyright"
+cp NOTICES.txt "$stage/usr/share/doc/com.eswick.osexperience/copyright"
 cp obj/OSExperience.dylib "$dest/"
 ldid -S "$dest/OSExperience.dylib"
 plutil -convert xml1 -o "$dest/OSExperience.plist" OSExperience.plist
@@ -32,4 +32,4 @@ ldid -S "$bundle/OSExperiencePrefs"
 find "$stage" -type d -exec chmod 755 {} +
 find "$stage" -type f -exec chmod 644 {} +
 chmod 755 "$dest/OSExperience.dylib" "$bundle/OSExperiencePrefs"
-COPYFILE_DISABLE=1 dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" OSExperience-1.0.7-ios6-port2.deb
+COPYFILE_DISABLE=1 dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" OSExperience6_1.0.7-1_iphoneos-arm.deb
