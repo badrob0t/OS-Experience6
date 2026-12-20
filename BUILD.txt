@@ -1,5 +1,5 @@
 OS Experience6 for iPad / iOS 6.1.x / armv7
-Version 1.0.7-1, experimental feature backport
+Version 1.0.7-2, experimental feature backport
 Upstream https://github.com/eswick/osexperience (MIT, Evan Swick)
 Base 660adbf, features and Preferences resources adapted from master 45d32b7.
 Requires Xcode with ld-classic (tested Apple clang 16), iPhoneOS6.1.sdk,

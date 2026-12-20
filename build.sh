@@ -32,4 +32,4 @@ ldid -S "$bundle/OSExperiencePrefs"
 find "$stage" -type d -exec chmod 755 {} +
 find "$stage" -type f -exec chmod 644 {} +
 chmod 755 "$dest/OSExperience.dylib" "$bundle/OSExperiencePrefs"
-COPYFILE_DISABLE=1 dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" OSExperience6_1.0.7-1_iphoneos-arm.deb
+COPYFILE_DISABLE=1 dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" OSExperience6_1.0.7-2_iphoneos-arm.deb
