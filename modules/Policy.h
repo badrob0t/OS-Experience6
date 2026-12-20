@@ -18,3 +18,14 @@ static inline int edgeStep(OSEEdge *g,int count,int fingers,int start,float x,fl
 static inline float sideX(float width,float panel,int left){
     return left ? 0 : width-panel;
 }
+
+typedef struct { float x, y, width, height, desktop; } OSEGeometry;
+static inline OSEGeometry sideLayout(float width,float height,float panel,int left,float progress){
+    float t=fmaxf(0,fminf(1,progress));
+    float shift=panel*t*(left?1:-1);
+    return (OSEGeometry){(left?-panel:width)+shift,0,panel,height,shift};
+}
+static inline float sideProgress(float y,float bottom,float hidden){
+    if(!isfinite(y) || !(bottom>hidden))return 1;
+    return fmaxf(0,fminf(1,(y-hidden)/(bottom-hidden)));
+}
