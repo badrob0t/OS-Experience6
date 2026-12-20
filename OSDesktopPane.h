@@ -2,27 +2,26 @@
 #import <UIKit/UIKit.h>
 #import "OSPane.h"
 #import "OSWallpaperView.h"
+#import "explorer/OSFileGridView.h"
 #import "include.h"
 #import "OSWindow.h"
 #import "OSSlider.h"
 
 
 @interface OSDesktopPane : OSPane <OSWindowDelegate> {
-	SBFStaticWallpaperView *_wallpaperView;
+	SBWallpaperView *_wallpaperView;
+	OSFileGridView *_gridView;
 	SBFakeStatusBarView *_statusBar;
 	OSWindow *_activeWindow;
 	NSMutableArray *_windows;
-	UIView *_desktopViewContainer;
 }
 
-@property (nonatomic, retain) SBWallpaperController *wallpaperController;
-@property (nonatomic, assign) SBFStaticWallpaperView *wallpaperView;
+@property (nonatomic, retain) SBWallpaperView *wallpaperView;
+@property (nonatomic, retain) OSFileGridView *gridView;
 @property (nonatomic, retain) SBFakeStatusBarView *statusBar;
 @property (nonatomic, assign) OSWindow *activeWindow;
 @property (nonatomic, retain) NSMutableArray *windows;
 
-@property (nonatomic, assign) BOOL showingRightSnapIndicator;
-@property (nonatomic, assign) BOOL showingLeftSnapIndicator;
-@property (nonatomic, retain) UIView *snapIndicator;
+
 
 @end

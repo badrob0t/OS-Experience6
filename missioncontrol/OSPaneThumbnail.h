@@ -1,18 +1,12 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import "../OSPane.h"
+#import "OSThumbnailView.h"
+#import "../OSAppPane.h"
 #import "../include.h"
 #import "../UIImage+Extensions.h"
 
-
-
-@class OSThumbnailPlaceholder, OSAppMirrorView, OSThumbnailView, OSPane, OSPaneThumbnail, OSWindow;
-
-@protocol OSPaneThumbnailDelegate
-
-- (void)paneThumbnailTapped:(OSPaneThumbnail*)thumbnail;
-
-@end
-
+@class OSThumbnailPlaceholder;
 
 @interface OSPaneThumbnail : UIView{
 	OSPane *_pane;
@@ -29,7 +23,7 @@
 	UIView *_shadowOverlayView;
 }
 
-@property (nonatomic, assign) OSPane *pane;
+@property (nonatomic, retain) OSPane *pane;
 @property (nonatomic, retain) UILabel *label;
 @property (nonatomic, retain) UIImageView *icon;
 @property (nonatomic, retain) UIImageView *imageView;
@@ -41,17 +35,12 @@
 @property (nonatomic, readwrite) BOOL closeboxVisible;
 @property (nonatomic, getter=isPressed, readwrite) BOOL pressed;
 @property (nonatomic, retain) UIView *shadowOverlayView;
-@property (nonatomic, retain) OSAppMirrorView *mirrorView;
-@property (nonatomic, retain) UIView *windowContainer;
-@property (nonatomic, assign) id<OSPaneThumbnailDelegate> delegate; 
-
+ 
 - (id)initWithPane:(OSPane*)pane;
+- (void)updateImage;
+- (void)updateImageAnimated:(BOOL)animated;
 - (void)updateSize;
 - (void)setCloseboxVisible:(BOOL)visible animated:(BOOL)animated;
-- (void)prepareForDisplay;
-- (void)didHide;
-- (CGRect)previewRectForWindow:(OSWindow*)window;
-- (void)updateWindowPreviews;
 
 
 

@@ -1,0 +1,6 @@
+OS Experience 0.8.0 beta, iPad, iOS 6.1.x
+https://github.com/eswick/osexperience/commit/660adbfcb069f698a97ac8a041d8c812ec0b8213
+Лицензия MIT из master. Нужны Xcode с ld-classic (проверено с Apple clang 16), Theos с Logos и vendor, iPhoneOS6.1.sdk, ldid и dpkg-deb.
+Запуск в каталоге исходников
+THEOS="$HOME/theos" SDK="$HOME/Downloads/iPhoneOS6.1.sdk" bash build.sh
+Скрипт использует список файлов из Makefile и путь /usr/lib/libsubstrate.dylib. Добавлены импорты QuartzCore и OSPaneThumbnail, обновлены метаданные пакета. Оригинальные хуки сохранены. На устройстве не проверено.

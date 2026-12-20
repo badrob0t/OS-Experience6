@@ -1,5 +1,6 @@
-#import "OSThumbnailWrapper.h"
 #import "OSPaneThumbnail.h"
+#import "OSThumbnailWrapper.h"
+
 
 
 @implementation OSThumbnailWrapper

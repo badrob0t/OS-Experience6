@@ -1,9 +1,9 @@
 Package: com.eswick.osexperience
 Name: OS Experience
-Depends: mobilesubstrate, cc.tweak.libobjcipc, com.rpetrich.rocketbootstrap
-Version: 1.0.7
+Depends: mobilesubstrate, firmware (>= 6.1), firmware (<< 7.0)
+Version: 0.8.0~ios613-1
 Architecture: iphoneos-arm
-Description: Window manager and multitasking switcher.
+Description: Experimental OS Experience beta for jailbroken iPads on iOS 6.1.x (660adbf).
 Maintainer: Evan Swick
 Author: Evan Swick
 Section: Tweaks

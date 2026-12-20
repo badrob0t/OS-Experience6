@@ -26,12 +26,10 @@
 
 	self.panes = [[NSMutableArray alloc] init];
 
-	[self.panes release];
-
 	return self;
 }
 
-- (NSUInteger)count{
+- (unsigned int)count{
 	return [self.panes count];
 }
 

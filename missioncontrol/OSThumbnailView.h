@@ -4,7 +4,6 @@
 #import "../OSPane.h"
 #import "../explorer/CGPointExtension.h"
 #import "OSAddDesktopButton.h"
-#import "OSPaneThumbnail.h"
 
 
 #define thumbnailMarginSize 20
@@ -13,7 +12,7 @@
 
 @class OSThumbnailWrapper, OSPaneThumbnail;
 
-@interface OSThumbnailView : UIView <OSAddDesktopButtonDelegate, OSPaneThumbnailDelegate>{
+@interface OSThumbnailView : UIView <OSAddDesktopButtonDelegate>{
 	OSThumbnailWrapper *_wrapperView;
 	OSAddDesktopButton *_addDesktopButton;
 	BOOL _shouldLayoutSubviews;

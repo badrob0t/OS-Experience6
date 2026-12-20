@@ -1,116 +1,8 @@
-#define UIApp ((SpringBoard*)[UIApplication sharedApplication])
+#define UIApp [UIApplication sharedApplication]
 #define DegreesToRadians(x) ((x) * M_PI / 180.0)
 
 #import <QuartzCore/QuartzCore.h>
 
-#define CTRL_KEY 228
-#define ARROW_RIGHT_KEY 79
-#define ARROW_LEFT_KEY 80
-
-
-typedef enum{
-    SBSystemGestureTypeNone                 = 0,
-    SBSystemGestureTypeSuspendApp           = 1 << 0,
-    SBSystemGestureTypeSwitcher             = 1 << 1,
-    SBSystemGestureTypeSwitchApp            = 1 << 2,
-    SBSystemGestureTypeShowNotifications    = 1 << 3,
-    SBSystemGestureTypeHideNotifications    = 1 << 4,
-    SBSystemGestureTypeDismissBanner        = 1 << 5,
-    SBSystemGestureTypeShowControlCenter    = 1 << 6,
-    SBSystemGestureTypeAny = SBSystemGestureTypeShowControlCenter | SBSystemGestureTypeDismissBanner | SBSystemGestureTypeHideNotifications | SBSystemGestureTypeShowNotifications | SBSystemGestureTypeSwitchApp | SBSystemGestureTypeSwitcher | SBSystemGestureTypeSuspendApp
-} SBSystemGestureType;
-
-
-@interface BKEventFocusDestination : NSObject {
-    NSString *_clientID;
-    unsigned int _eventPort;
-    unsigned int _contextID;
-    NSString *_displayUUID;
-}
-
-@property(copy, nonatomic) NSString *displayUUID; // @synthesize displayUUID=_displayUUID;
-@property(nonatomic) unsigned int contextID; // @synthesize contextID=_contextID;
-@property(nonatomic) unsigned int eventPort; // @synthesize eventPort=_eventPort;
-@property(readonly, nonatomic) NSString *clientID; // @synthesize clientID=_clientID;
-- (id)description;
-- (void)dealloc;
-- (id)initWithClientID:(id)arg1;
-
-@end
-
-@interface SBBacklightController : NSObject
-
-- (void)preventIdleSleepForNumberOfSeconds:(float)arg1;
-- (void)preventIdleSleep;
-- (void)allowIdleSleep;
-- (void)resetLockScreenIdleTimer;
-- (void)cancelLockScreenIdleTimer;
-
-@end
-
-@interface SBIcon : NSObject
-
-- (BOOL)isFolderIcon;
-- (BOOL)isNewsstandIcon;
-- (void)launchFromLocation:(int)arg1;
-- (id)generateIconImage:(int)arg1;
-- (id)getIconImage:(int)arg1;
-
-
-@end
-
-@interface UIScrollView()
-
-- (void)_endPanNormal:(BOOL)arg1;
-- (struct CGPoint)_pageDecelerationTarget;
-- (void)_prepareToPageWithHorizontalVelocity:(double)arg1 verticalVelocity:(double)arg2;
-- (struct CGPoint)_rubberBandContentOffsetForOffset:(struct CGPoint)arg1 outsideX:(BOOL *)arg2 outsideY:(BOOL *)arg3;
-- (void)handlePan:(id)arg1;
-
-@end
-
-@interface OSExplorerIcon : SBIcon
-
-@end
-
-@interface SBApplicationIcon : NSObject
-{
-    NSString *_displayIdentifier;
-    unsigned int _appIsBeingCleaned:1;
-}
-
-- (id)applicationBundleID;
-- (id)folderFallbackTitle;
-- (id)folderTitleOptions;
-- (void)setBadge:(id)arg1;
-- (void)launchFromViewSwitcher;
-- (void)launch;
-- (void)_terminationAssertionDidChange;
-- (void)_setAppIsBeingCleanedFlag;
-- (BOOL)launchEnabled;
-- (id)automationID;
-- (id)tags;
-- (BOOL)canEllipsizeLabel;
-- (id)displayName;
-- (id)generateIconImage:(int)arg1;
-- (BOOL)canGenerateImageInBackgroundForFormat:(int)arg1;
-- (void)generateIconImageInBackground:(id)arg1;
-- (id)blockForGeneratingIconImageInBackgroundWithFormat:(SEL)arg1;
-- (id)_blockForGeneratingIconImageInBackgroundWithFormat:(SEL)arg1 complete:(int)arg2;
-- (id)__loadIconImage:(id)arg1 format:(int)arg2 scale:(float)arg3;
-- (void)completeUninstall;
-- (id)application;
-- (void)dealloc;
-- (id)initWithApplication:(id)arg1;
-
-@end
-
-@interface SBIconModel : NSObject
-
-- (void)addIcon:(SBIcon *)arg1;
-- (id)applicationIconForDisplayIdentifier:(id)arg1;
-
-@end
 
 @interface SBAppContextHostManager : NSObject
 
@@ -152,37 +44,8 @@ typedef enum{
 - (void)startDeliveringNotificationsToMainThread;
 @end
 
-typedef struct {
-    union{
-        BOOL itemIsEnabled[25];
-        struct{
-            BOOL time;
-            BOOL doNotDisturb;
-            BOOL airplaneMode;
-            BOOL signalBars;
-            BOOL serviceStringEnabled;
-            BOOL wifiBars;
-            BOOL unk_000;
-            BOOL battery;
-            BOOL batteryPercentage;
-            BOOL unk_001;
-            BOOL weirdBatteryIcon;
-            BOOL bluetooth;
-            BOOL phoneAboveKeyboard;
-            BOOL alarm;
-            BOOL plus;
-            BOOL playing;
-            BOOL locationServices;
-            BOOL orientationLock;
-            BOOL unk_002;
-            BOOL airPlay;
-            BOOL microphone;
-            BOOL vpn;
-            BOOL phoneWithArrow;
-            BOOL networkActivity;
-            BOOL unk_003;
-        };
-    };
+typedef struct { 
+    char itemIsEnabled[24];
     /*
 	0 - Time
 	1 - Do Not Disturb
@@ -190,25 +53,24 @@ typedef struct {
 	3 - Signal Bars
 	4 - Service String
 	5 - Wifi Bars
-	6 - Time (2nd?)
-	7 - Battery icon
-	8 - Battery percentage
-	9 - Second battery percentage?
-	10 - Weird rectangular icon. (maybe a battery?)
-	11 - Bluetooth
-	12 - Phone above keyboard?
-	13 - Alarm
-	14 - Plus
-	15 - Playing
-	16 - Location Services
-	17 - Orientation Lock
-	18 - Unknown
-	19 - AirPlay
-	20 - Microphone
-	21 - VPN
-	22 - Phone with right-facing arrow
-	23 - Activity
-    24 - Empty space?
+	6 - Battery Icon
+	7 - Battery detail string
+	8 - Second battery detail string? Sligtly smaller. Possibly non-retina
+	9 - Horizontal bar with circle on top
+	10 - Bluetooth
+	11 - Phone with 7 dots underneath
+	12 - Alarm
+	13 - Plus sign
+	14 - Playing
+	15 - Location Services
+	16 - Orientation lock
+	17 - ?
+	18 - Airplay
+	19 - Microphone
+	20 - VPN
+	21 - Phone with right-facing arrow
+	22 - Activity icon
+	23 - Empty space?
 
     */
     char timeString[64];
@@ -235,8 +97,6 @@ typedef struct {
     unsigned int displayRawGSMSignal:1;
     unsigned int displayRawWifiSignal:1;
     unsigned int locationIconType:1;
-    unsigned int quietModeInactive:1;
-    unsigned int tetheringConnectionCount;
 } UIStatusBarData;
 
 typedef struct{
@@ -265,74 +125,11 @@ typedef struct{
     UIStatusBarData values;
 } UIStatusBarOverrideData;
 
-
-@class SBProxyRemoteView;
-@protocol SBProxyRemoteViewDelegate <NSObject>
-
-- (void)remoteViewDidConnect:(SBProxyRemoteView*)remoteView;
-- (void)remoteViewDidDisconnect:(SBProxyRemoteView*)remoteView;
-
-@end
-
-@interface SBProxyRemoteView : UIView
-
-@property(nonatomic) BOOL remoteViewOpaque; // @synthesize remoteViewOpaque=_remoteViewOpaque;
-@property(nonatomic, assign) id<SBProxyRemoteViewDelegate> delegate; // @synthesize delegate=_delegate;
-@property(retain, nonatomic) NSString *remoteViewIdentifier; // @synthesize remoteViewIdentifier=_remoteViewIdentifier;
-- (void)disconnect;
-- (void)noteConnectionLost;
-- (void)_setIsConnected:(BOOL)arg1;
-- (void)connectToContextID:(unsigned int)arg1 forIdentifier:(id)arg2 application:(id)arg3;
-- (void)didMoveToSuperview;
-
-@end
-
 @interface SBAwayController : NSObject
 
 + (id)sharedAwayController;
 - (BOOL)isLocked;
 
-@end
-
-@interface SBGestureRecognizer : NSObject
-
-@property(nonatomic) int state;
-@property(copy, nonatomic) id handler;
-
-- (int)templateMatch;
-
-@end
-
-@interface SBFluidSlideGestureRecognizer : SBGestureRecognizer
-
-@property(readonly, nonatomic) struct CGPoint movementVelocityInPointsPerSecond;
-@property(readonly, nonatomic) float cumulativePercentage;
-
-#ifdef __LP64__
-@property(readonly, nonatomic) double activeRecognitionDuration;
-@property(readonly, nonatomic) double incrementalMotion;
-@property(readonly, nonatomic) double cumulativeMotion;
-@property(readonly, nonatomic) double skippedCumulativePercentage;
-@property(nonatomic) double animationDistance;
-#else
-@property(readonly, nonatomic) float activeRecognitionDuration;
-@property(readonly, nonatomic) float incrementalMotion;
-@property(readonly, nonatomic) float cumulativeMotion;
-@property(readonly, nonatomic) float skippedCumulativePercentage;
-@property(nonatomic) float animationDistance;
-#endif
-
-- (void)updateForBeganOrMovedTouches:(void*)arg1;
-- (float)computeIncrementalGestureMotion:(void*)arg1;
-- (long long)completionTypeProjectingMomentumForInterval:(double)arg1;
-
-@end
-
-@interface SBPanGestureRecognizer : SBFluidSlideGestureRecognizer
-
-@end
-
-@interface SBScaleGestureRecognizer : SBFluidSlideGestureRecognizer
 @end
 
 @interface UIStatusBarServer : NSObject
@@ -345,18 +142,13 @@ typedef struct{
 @end
 
 typedef struct {
-    int type;
-    int modifier;
-    unsigned long long pathIndex;
-    unsigned long long pathIdentity;
-    struct CGPoint location;
-    struct CGPoint previousLocation;
-    struct CGPoint unrotatedLocation;
-    struct CGPoint previousUnrotatedLocation;
-    double totalDistanceTraveled;
-    long long interfaceOrientation;
-    long long previousInterfaceOrientation;
-    double timestamp;
+	int type;
+	unsigned pathIndex;
+	CGPoint location;
+	CGPoint previousLocation;
+	CGFloat totalDistanceTraveled;
+	UIInterfaceOrientation interfaceOrientation;
+	UIInterfaceOrientation previousInterfaceOrientation;
 } SBGestureRecognizerTouchData;
 
 @interface SBHandMotionExtractor
@@ -382,13 +174,15 @@ typedef struct {
 
 - (void)setOrientation:(int)arg1 duration:(double)arg2;
 - (void)setGradientAlpha:(float)arg1;
-- (id)initWithOrientation:(NSUInteger)arg1 variant:(NSUInteger)arg2;
+- (id)initWithOrientation:(int)arg1 variant:(int)arg2;
 
 @end
 
 @interface UIToolbar (STFUACAdditions)
 
+
 - (UIView*)_backgroundView;
+
 
 @end
 
@@ -413,49 +207,20 @@ typedef struct {
 - (UIWindow*)statusBarWindow;
 - (UIWindow*)keyWindow;
 - (void)clearMenuButtonTimer;
-- (BOOL)isLocked;
-- (id)frontmostApp; //New
-- (void)userDefaultsDidChange:(id)defaults;
 
 @end
 
-@interface SBWallpaperImage : UIImage
-
-+ (id)cachedWallpaperDataForVariant:(long long)arg1;
-- (id)initWithVariant:(long long)arg1;
-
-@end
-
-@interface SBFStaticWallpaperView : UIView
-
-- (id)initWithFrame:(struct CGRect)arg1 wallpaperImage:(id)arg2;
-- (void)_startGeneratingBlurredImages;
-
-@end
-
-@interface SBWallpaperController : NSObject
-
-+ (id)sharedInstance;
-
-- (id)_blurViewsForVariant:(NSUInteger)arg1;
-- (id)_wallpaperViewForVariant:(NSUInteger)arg1;
-- (id)_newFakeBlurViewForVariant:(NSUInteger)arg1;
-- (id)initWithOrientation:(NSUInteger)arg1 variant:(NSUInteger)arg2;
-
-@end
 
 @interface BKApplication : NSObject
-
-@property (assign) BOOL performOriginals;
 
 -(int)suspendType;
 -(void)setSuspendType:(int)arg1;
 - (BKProcess*)process;
+- (BOOL)performOriginals;//New
+- (void)setPerformOriginals:(BOOL)arg1;//New
 - (void)_deactivate:(id)arg1;
 - (NSString*)bundleIdentifier;
 - (int)activationState;
-- (void)_activate:(id)arg1;
-- (unsigned int)eventPort;
 //- (id)initWithBundleIdentifier:(id)arg1 queue:(dispatch_queue_s*)arg2;
 
 @end
@@ -475,23 +240,6 @@ typedef struct {
 
 @end
 
-@interface SBWindowContextHostManager : NSObject
-
-- (id)hostViewForRequester:(id)arg1 enableAndOrderFront:(BOOL)arg2;
-
-@end
-
-@interface SBWindowContextManager : NSObject
-
-- (id)contextsForScreen:(UIScreen*)arg1;
-
-@end
-
-@interface SBWindowContext : NSObject
-
-@property(readonly, nonatomic) unsigned int identifier;
-
-@end
 
 @interface UITouchesEvent : NSObject
 
@@ -512,37 +260,18 @@ typedef struct {
 - (void)forceUpdateToData:(UIStatusBarData *)arg1 animated:(BOOL)arg2;
 @end
 
-@interface SBNotificationCenterController : NSObject
 
-+ (id)sharedInstanceIfExists;
-- (BOOL)handleMenuButtonTap;
-- (void)dismissAnimated:(BOOL)arg1;
-- (BOOL)isVisible;
 
-@end
+@interface SBApplication : NSObject {
 
-@interface SBAssistantController : NSObject
+}
 
-+ (id)sharedInstanceIfExists;
-+ (BOOL)isAssistantVisible;
-- (void)_dismissForMainScreenAnimated:(BOOL)arg1 duration:(double)arg2 completion:(id)arg3;
-- (double)_defaultAnimatedDismissDurationForMainScreen;
-
-@end
-
-@interface SBApplication : NSObject
-
-@property (assign) BOOL forceClassic;
-@property (assign, getter=isRelaunching) BOOL relaunching;
-@property (assign, setter=setTest:) BOOL testBOOL;
-
-- (id)mainScreenContextHostManager;
-- (BOOL)icon:(id)arg1 launchFromLocation:(int)arg2;
 - (id)displayIdentifier;
 - (id)displayValue:(int)arg1;
 - (int)contextID;
 - (void)setContextID:(int)arg1;
 - (id)displayName;
+- (id)contextHostViewForRequester:(id)arg1 enableAndOrderFront:(BOOL)arg2;
 - (id)bundleIdentifier;
 - (void)activate; //New (Added functionality back; Original function simply returns.)
 - (BOOL)activationFlag:(unsigned int)arg1;
@@ -552,10 +281,7 @@ typedef struct {
 - (void)suspend; //new
 - (int)statusBarOrientation;
 - (BOOL)isRunning;
-- (BOOL)supportsApplicationType:(int)arg1;
 
-- (void)relaunch; //New
-- (void)launch; //New
 
 @end
 
@@ -570,7 +296,13 @@ typedef struct {
 
 
 
+
+
 @interface CPDistributedMessagingCenter : NSObject
+{
+
+}
+
 + (id)centerNamed:(id)arg1;
 
 - (void)registerForMessageName:(id)arg1 target:(id)arg2 selector:(SEL)arg3;
@@ -582,131 +314,40 @@ typedef struct {
 
 @end
 
-@interface UIWindow()
-
-+ (void)_synchronizeDrawing;
-
-@end
-
-@interface SBIconListView : UIView
-
-- (void)layoutIconsNow;
-
-@end
-
-@interface SBRootFolderView : UIView
-
-- (void)_updateIconListFrames;
-- (id)dockView;
-
-@end
-
-@interface SBIconAnimator : NSObject
-
-@property(nonatomic, assign) id delegate;
-@property(retain, nonatomic) SBApplication *activatingApp;
-@property(retain, nonatomic) SBApplication *deactivatingApp;
-
-@end
-
-@interface SBRootFolderController : NSObject
-
-@property(readonly, nonatomic) SBRootFolderView *contentView;
-
-- (void)setDockOffscreenFraction:(double)arg1;
-- (void)willAnimateRotationToInterfaceOrientation:(long long)arg1;
-- (void)willRotateToInterfaceOrientation:(long long)arg1;
-
-@end
-
-@interface SBAlertItemsController : NSObject
-
-+ (id)sharedInstance;
-- (void)setForceAlertsToPend:(BOOL)arg1 forReason:(id)arg2;
-
-@end
-
-@interface SBUIAnimationController : NSObject
-
-- (void)beginAnimation;
-- (void)_setAnimationState:(int)arg1;
-- (id)_animationIdentifier;
-- (void)_releaseActivationAssertion;
-- (void)_cleanupAnimation;
-
-
-@end
-
-@interface SBRootFolder : NSObject
-
-- (id)dockModel;
-
-@end
-
-@interface SBAppToAppWorkspaceTransaction : NSObject
-
-@property(readonly, nonatomic) SBApplication *toApplication;
-
-- (void)_kickOffActivation;
-- (void)_endAnimation;
-- (void)animationControllerDidFinishAnimation:(id)arg1;
-- (void)_transactionComplete;
-- (void)animationController:(id)arg1 willBeginAnimation:(BOOL)arg2;
-- (id)_setupAnimationFrom:(id)arg1 to:(id)arg2;
-- (void)performToAppStateCleanup;
-- (void)_setupAnimation;
-
-@end
 
 @interface SBIconController
 
 + (id)sharedInstance;
 - (void)prepareToRotateFolderAndSlidingViewsToOrientation:(int)arg1;
-- (id)dockListView;
+- (id)dock;
 - (id)contentView;
 - (BOOL)hasOpenFolder;
 - (void)_showSearchKeyboardIfNecessary:(BOOL)arg1;
 - (BOOL)isShowingSearch;
-- (SBRootFolderController*)_rootFolderController;
-- (id)rootFolder;
-- (void)clearHighlightedIcon;
-- (void)_resetRootIconLists;
-
-//New
-- (void)addDockToOSViewController;
 
 @end
+
 
 @interface SBDockIconListView : UIView
 
-- (void)setModel:(id)model;
-- (void)layoutIconsNow;
-- (id)layoutDelegate;
-
-@end
-
-@interface SBDockView : UIView
-
-- (SBDockIconListView*)dockListView;
-
-@end
-
-@interface SBIconZoomAnimator : NSObject
 
 @end
 
 @interface SBUIAnimationZoomUpApp
 
 - (void)_noteAnimationDidFinish:(BOOL)arg1;
+- (void)animationDidStop:(id)arg1 finished:(id)arg2 context:(void *)arg3;
 - (void)_cleanupAnimation;
-- (void)_noteAnimationDidFinish;
-- (void)_notifyDelegateOfCompletion;
-- (void)_setAnimationState:(int)arg1;
-- (int)_animationState;
-- (void)_cancelAnimation;
-- (void)_noteZoomDidFinish;
-- (void)_setHidden:(BOOL)arg1;
 
+@end 
+
+@interface SBApplicationIcon : NSObject
+
+
+-(void)launch;
+-(void)launchFromViewSwitcher;
+-(SBApplication*)application;
+- (id)initWithApplication:(id)arg1;
 
 @end
 
@@ -721,15 +362,28 @@ typedef struct {
 @end
 
 
+
+
+@interface SBIcon : NSObject
+
+
+- (BOOL)isFolderIcon;
+- (BOOL)isNewsstandIcon;
+- (void)launch;
+- (id)generateIconImage:(int)arg1;
+- (id)getIconImage:(int)arg1;
+
+
+@end
+
+
 @interface SBIconView : UIImageView
 
 - (SBIcon*)icon;
-- (id)_iconImageView;
+- (id)iconImageView;
 - (BOOL)isGrabbed;
 - (BOOL)isInDock;
-- (id)iconImageSnapshot;
-- (BOOL)isHighlighted;
-- (void)setHighlighted:(BOOL)highlighted;
+
 
 @end
 
@@ -756,18 +410,11 @@ typedef struct {
 
 @end
 
-@interface BKSWorkspaceActivationTokenFactory : NSObject
-
-+ (id)sharedInstance;
-- (id)generateToken;
-
-@end
-
 
 @interface BKWorkspaceServer
 
 -(void)activate:(id)arg1 withActivation:(id)arg2 withDeactivation:(id)arg3 token:(id)arg4;
-- (BOOL)_activate:(id)arg1 activationSettings:(id)arg2 deactivationSettings:(id)arg3 token:(id)arg4 completion:(void*)arg5;
+- (BOOL)_activate:(id)arg1 activationSettings:(id)arg2 deactivationSettings:(id)arg3 token:(id)arg4;
 - (id)runningApplications;
 - (void)suspend:(id)arg1;
 - (void)cancelAllTouches;//New
@@ -815,35 +462,28 @@ typedef struct {
 
 
 
-@interface SBUIController : UIView
+@interface SBUIController : UIView{
 
-@property (assign) BOOL switchAppGestureInProgress;// New
-@property (assign) BOOL switcherGestureInProgress;// New
-@property (assign) BOOL scaleGestureInProgress; // New
+}
 
 + (id)sharedInstance;
 + (id)zoomViewForContextHostView:(id)arg1 application:(id)arg2 includeStatusBar:(BOOL)arg3 includeBanner:(BOOL)arg4;
-+ (id)_zoomViewForApplication:(id)arg1 screen:(id)arg2 interfaceOrientation:(long long)arg3 includeStatusBar:(BOOL)arg4 includeBanner:(BOOL)arg5 snapshotFrame:(struct CGRect *)arg6 canUseIOSurface:(BOOL)arg7 decodeImage:(BOOL)arg8;
-+ (struct CGRect)snapshotRectForOrientation:(long long)arg1 statusBarStyleRequest:(id)arg2 hidden:(BOOL)arg3;
 
 - (id)wallpaperView;
 - (id)rootView;
-- (id)contentView;
 - (void)activateApplicationAnimated:(id)arg1;
 - (id)systemGestureSnapshotWithIOSurfaceSnapshotOfApp:(id)arg1 includeStatusBar:(BOOL)arg2;
 - (id)systemGestureSnapshotForApp:(id)arg1 includeStatusBar:(BOOL)arg2 decodeImage:(BOOL)arg3;
 - (void)createFakeSpringBoardStatusBar;
 - (id)_fakeSpringBoardStatusBar;
-- (void)launchApplicationByGesture:(id)arg1;
 
-- (void)_releaseTransitionOrientationLock;
-- (void)_releaseSystemGestureOrientationLock;
-- (void)releaseSwitcherOrientationLock;
-- (void)_lockOrientationForSwitcher;
-- (void)_lockOrientationForSystemGesture;
-- (void)_lockOrientationForTransition;
-//New
-- (void)setScaleGestureRecognizer:(SBFluidSlideGestureRecognizer*)recognizer;
-- (SBFluidSlideGestureRecognizer*)scaleGestureRecognizer;
+@end
+
+
+@interface SBFluidSlideGestureRecognizer : NSObject
+
+-(float)cumulativePercentage;
+-(CGPoint)centroidPoint;
+
 
 @end

@@ -1,7 +1,6 @@
 #import "OSWindow.h"
 #import "OSViewController.h"
 #import "missioncontrol/OSPaneThumbnail.h"
-#import "missioncontrol/OSAppMirrorView.h"
 
 
 @implementation OSWindow
@@ -18,8 +17,6 @@
 
 
 - (id)initWithFrame:(CGRect)arg1 title:(NSString*)title{
-
-
 	if(![super initWithFrame:arg1])
 		return nil;
 
@@ -37,23 +34,24 @@
 
 	UIPanGestureRecognizer *panGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleMCPanGesture:)];
 	panGesture.maximumNumberOfTouches = 1;
+	[panGesture requireGestureRecognizerToFail:[[OSSlider sharedInstance] switcherDownGesture]];
+	[panGesture requireGestureRecognizerToFail:[[OSSlider sharedInstance] switcherUpGesture]];
 	[self addGestureRecognizer:panGesture];
 	[panGesture release];
 
 	NSMutableArray *items = [[NSMutableArray alloc] init];
 
-	self.closeButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemStop target:self action:@selector(stopButtonPressed)];
+	UIBarButtonItem *closeButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemStop target:self action:@selector(stopButtonPressed)];
 	UIBarButtonItem *titleLabel = [[UIBarButtonItem alloc] initWithTitle:title style:UIBarButtonItemStylePlain target:nil action:nil];
 	self.expandButton = [[UIBarButtonItem alloc] initWithImage:[UIImage imageWithContentsOfFile:@"/Library/Application Support/OS Experience/167-1.png"] style:UIBarButtonItemStylePlain target:self action:@selector(expandButtonPressed)];
 	UIBarButtonItem *flexibleSpace1 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
 	UIBarButtonItem *flexibleSpace2 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
 
-	[items addObject:self.closeButton];
+	[items addObject:closeButton];
 	[items addObject:flexibleSpace1];
 	[items addObject:titleLabel];
 	[items addObject:flexibleSpace2];
-	if([self showsExpandButton])
-		[items addObject:self.expandButton];
+	[items addObject:self.expandButton];
 
 
 	[self.windowBar setItems:items animated:false];
@@ -80,29 +78,17 @@
 	[self.expandButton.view addGestureRecognizer:resizePanRecognizer];
 	[resizePanRecognizer release];
 
-	self.title = title;
 
-	[self.closeButton release];
+	[title release];
+	[closeButton release];
 	[flexibleSpace1 release];
 	[flexibleSpace2 release];
 	[items release];
-	[gestureBackdrop release];
-	[self.expandButton release];
-
-
 
 	return self;
 }
 
-- (NSString*)description{
-	return [NSString stringWithFormat:@"%@ title: %@", [super description], self.title];
-}
-
 - (void)handleMCPanGesture:(UIPanGestureRecognizer*)gesture{
-	if(![[OSViewController sharedInstance] missionControlIsActive]){
-		return;
-	}
-
 	if(gesture.state == UIGestureRecognizerStateBegan){
 
 		self.grabPoint = [gesture locationInView:self];
@@ -120,7 +106,7 @@
 		[self setFrame:frame];
 
 		[[OSThumbnailView sharedInstance] updatePressedThumbnails];
-
+	
 	}else if(gesture.state == UIGestureRecognizerStateEnded){
 
 		if([self selectedThumbnailView] == nil){
@@ -130,9 +116,9 @@
 				frame.origin = self.originBeforeGesture;
 				[self setFrame:frame];
 			}completion:^(BOOL finished){
-
+			
 			}];
-
+			
 			[[OSThumbnailView sharedInstance] updatePressedThumbnails];
 		}else{
 			if([[[self selectedThumbnailView] pane] isKindOfClass:[OSDesktopPane class]]){//If hovering over an OSPaneThumbnail
@@ -149,31 +135,7 @@
 						fromPane = pane;
 				}
 
-				if([self isKindOfClass:[OSAppWindow class]]){
-
-					OSAppMirrorView *mirrorView = [[OSAppMirrorView alloc] initWithApplication:[(OSAppWindow*)self application]];
-
-					[mirrorView addRemoteViews];
-
-					CGRect frame = self.frame;
-					frame.origin.y += self.windowBar.bounds.size.height * 0.15;
-					frame.size.height -= self.windowBar.bounds.size.height * 0.15;
-					mirrorView.frame = frame;
-
-					[[self superview] addSubview:mirrorView];
-
-					[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseOut animations:^{
-						CGRect animationFrame = [selectedThumbnail convertRect:[selectedThumbnail previewRectForWindow:self] toView:[self superview]];
-						mirrorView.frame = animationFrame;
-					} completion:^(BOOL finished){
-						CGRect animationFrame = [[mirrorView superview] convertRect:mirrorView.frame toView:selectedThumbnail.windowContainer];
-						mirrorView.frame = animationFrame;
-						[selectedThumbnail.windowContainer addSubview:mirrorView];
-					}];
-
-					[mirrorView release];
-				}
-
+				
 				[UIView animateWithDuration:0.15 delay:0.0 options:UIViewAnimationOptionCurveEaseOut animations:^{
 					[[selectedThumbnail shadowOverlayView] setAlpha:0.0];
 				}completion:^(BOOL finished){
@@ -192,18 +154,15 @@
 
 				[[OSSlider sharedInstance] bringSubviewToFront:self];
 
-
-				[fromThumbnail updateWindowPreviews];
-
+				[selectedThumbnail updateImage];
+				[fromThumbnail updateImage];
 			}
 		}
-
+		
 	}
 }
 
 - (void)switchToDesktopPane:(OSDesktopPane*)pane{
-
-
 	for(OSDesktopPane *desktopPane in [[OSPaneModel sharedInstance] panes]){
 		if(![desktopPane isKindOfClass:[OSDesktopPane class]])
 			continue;
@@ -212,13 +171,11 @@
 	}
 	[self setDelegate:pane];
 	[pane.windows addObject:self];
-
-
 }
 
 - (OSPaneThumbnail*)selectedThumbnailView{
 	CGPoint originInThumbnailWrapper = [[self superview] convertPoint:self.frame.origin toView:[[OSThumbnailView sharedInstance] wrapperView]];
-
+		
 	CGRect rectInWrapper = self.frame;
 	rectInWrapper.origin = originInThumbnailWrapper;
 
@@ -248,7 +205,7 @@
 		const float percentage = fingerPosition.y / max;
 
 		float transform = (((percentage * 100) * (self.maxScale - missionControlMinDragScale)) / 100) + missionControlMinDragScale;
-
+		
 		if(transform < missionControlMinDragScale){
 			transform = missionControlMinDragScale;
 		}else if(transform > self.maxScale){
@@ -257,6 +214,12 @@
 
 		transform = transform / 100;
 		self.transform = CGAffineTransformScale(CGAffineTransformIdentity, transform, transform);
+}
+
+- (void)dealloc{
+	[self.windowBar release];
+	[self.expandButton release];
+	[super dealloc];
 }
 
 - (void)layoutSubviews{
@@ -281,18 +244,6 @@
 
 - (CGRect) CGRectFromCGPoints:(CGPoint)p1 p2:(CGPoint)p2{
 	return CGRectMake(MIN(p1.x, p2.x), MIN(p1.y, p2.y), fabs(p1.x - p2.x), fabs(p1.y - p2.y));
-}
-
-- (BOOL)showsExpandButton{
-	return true;
-}
-
-- (void)dealloc{
-	[self.title release];
-	[self.windowBar release];
-	[self.expandButton release];
-	[self.closeButton release];
-	[super dealloc];
 }
 
 @end

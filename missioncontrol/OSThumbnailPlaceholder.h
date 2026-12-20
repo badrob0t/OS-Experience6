@@ -3,9 +3,13 @@
 #import "OSPaneThumbnail.h"
 
 
-@class OSPaneThumbnail, OSThumbnailPlaceholder;
+@class OSPaneThumbnail;
 
-@interface OSThumbnailPlaceholder : OSPaneThumbnail
+@interface OSThumbnailPlaceholder : OSPaneThumbnail{
+
+}
+
+- (id)initWithPane:(OSPane*)pane;
 
 
 @end

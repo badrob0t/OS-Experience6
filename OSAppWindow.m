@@ -1,14 +1,13 @@
 #import "OSAppWindow.h"
 #import "OSPaneModel.h"
 
+
 @implementation OSAppWindow
 @synthesize application = _application;
 @synthesize appView = _appView;
 
 
 - (id)initWithApplication:(SBApplication*)application{
-
-
 	CGRect windowFrame = CGRectApplyAffineTransform([[UIScreen mainScreen] bounds], CGAffineTransformMakeScale(0.5, 0.5));
 
 	if(UIInterfaceOrientationIsLandscape([application statusBarOrientation])){
@@ -33,7 +32,7 @@
 	self.application = application;
 
 
-	self.appView = [[self.application mainScreenContextHostManager] hostViewForRequester:@"WindowManager" enableAndOrderFront:true];
+	self.appView = [self.application contextHostViewForRequester:@"WindowManager" enableAndOrderFront:true];
 
 	CGRect frame = self.appView.frame;
 	frame.origin.y += self.windowBar.bounds.size.height;
@@ -45,25 +44,11 @@
 	[self.expandButton.view addGestureRecognizer:rotateRecognizer];
 	[rotateRecognizer release];
 
-	UILongPressGestureRecognizer *idiomSwitchRecognizer = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(idiomSwitchButtonHeld:)];
-	[self.closeButton.view addGestureRecognizer:idiomSwitchRecognizer];
-	[idiomSwitchRecognizer release];
-
-
 
 	return self;
 }
 
-- (void)resetHostView{
-	if(![self.subviews containsObject:self.appView]){
-		self.appView = [[self.application mainScreenContextHostManager] hostViewForRequester:@"WindowManager" enableAndOrderFront:true];
-		[self addSubview:self.appView];
-	}
-
-}
-
 - (void)applicationDidRotate{
-
 
 	[self layoutSubviews];
 
@@ -78,52 +63,18 @@
 		}
 
 		if(UIDeviceOrientationIsPortrait([self.application statusBarOrientation])){
-			frame.size.width = ([UIScreen mainScreen].bounds.size.width * (frame.size.height - self.windowBar.bounds.size.height)) / [UIScreen mainScreen].bounds.size.height;
+			frame.size.width = (UIScreen.mainScreen.bounds.size.width * (frame.size.height - self.windowBar.bounds.size.height)) / UIScreen.mainScreen.bounds.size.height;
 		}else{
-			frame.size.width = ([UIScreen mainScreen].bounds.size.height * (frame.size.height - self.windowBar.bounds.size.height)) / [UIScreen mainScreen].bounds.size.width;
+			frame.size.width = (UIScreen.mainScreen.bounds.size.height * (frame.size.height - self.windowBar.bounds.size.height)) / UIScreen.mainScreen.bounds.size.width;
 		}
 
 		self.frame = frame;
 
 	}completion:^(BOOL finished){}];
 
-
-}
-
-- (void)idiomSwitchButtonHeld:(UILongPressGestureRecognizer*)gesture{
-	if([gesture state] == UIGestureRecognizerStateBegan){
-		if(![self.application forceClassic]){
-			UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"Relaunch in iPhone Mode?" message:@"Would you like to relaunch this app in iPhone mode? Some apps may not work as expected." delegate:self cancelButtonTitle:@"Cancel" otherButtonTitles:@"OK", nil];
-			[alert show];
-			[alert release];
-		}else{
-			UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"Relaunch in Normal Mode?" message:@"Would you like to relaunch this app in normal mode?" delegate:self cancelButtonTitle:@"Cancel" otherButtonTitles:@"OK", nil];
-			[alert show];
-			[alert release];
-		}
-
-	}
-}
-
-- (void)alertView:(UIAlertView *)alertView clickedButtonAtIndex:(NSInteger)buttonIndex {
-
-
-	if (buttonIndex == 1) {
-		if(![[self application] forceClassic]){
-			[[self application] setForceClassic:true];
-			[[self application] relaunch];
-		}else{
-			[[self application] setForceClassic:false];
-			[[self application] relaunch];
-		}
-	}
-
-
 }
 
 - (void)expandButtonHeld:(UILongPressGestureRecognizer*)gesture{
-
-
 	if([gesture state] == UIGestureRecognizerStateBegan){
 		if(UIInterfaceOrientationIsPortrait([[self application] statusBarOrientation])){
 			[[self application] rotateToInterfaceOrientation:UIInterfaceOrientationLandscapeLeft];
@@ -131,8 +82,6 @@
 			[[self application] rotateToInterfaceOrientation:UIInterfaceOrientationPortrait];
 		}
 	}
-
-
 }
 
 - (void)handleResizePanGesture:(UIPanGestureRecognizer*)gesture{
@@ -152,9 +101,9 @@
 		}
 
 		if (UIDeviceOrientationIsPortrait([self.application statusBarOrientation])){
-			frame.size.width = ([UIScreen mainScreen].bounds.size.width * (frame.size.height - self.windowBar.bounds.size.height)) / [UIScreen mainScreen].bounds.size.height;
+			frame.size.width = (UIScreen.mainScreen.bounds.size.width * (frame.size.height - self.windowBar.bounds.size.height)) / UIScreen.mainScreen.bounds.size.height;
 		}else{
-			frame.size.width = ([UIScreen mainScreen].bounds.size.height * (frame.size.height - self.windowBar.bounds.size.height)) / [UIScreen mainScreen].bounds.size.width;
+			frame.size.width = (UIScreen.mainScreen.bounds.size.height * (frame.size.height - self.windowBar.bounds.size.height)) / UIScreen.mainScreen.bounds.size.width;
 		}
 
 		self.frame = frame;
@@ -163,10 +112,8 @@
 }
 
 - (void)expandButtonPressed{
-
-
 	[[self application] rotateToInterfaceOrientation:[UIApp statusBarOrientation]];
-
+	
 	CGAffineTransform appViewTransform = self.appView.transform;
   	OSAppPane *appPane = [[OSAppPane alloc] initWithDisplayIdentifier:[self.application bundleIdentifier]];
   	[self addSubview:self.appView];
@@ -238,12 +185,9 @@
 		[self removeFromSuperview];
   	}];
 
-
 }
 
 - (void)layoutSubviews{
-
-
 	[super layoutSubviews];
 
 	if(![self.subviews containsObject:self.appView])
@@ -269,7 +213,7 @@
 
 	self.appView.transform = CGAffineTransformRotate(CGAffineTransformIdentity, DegreesToRadians(appViewDegrees));
 
-	if(UIDeviceOrientationIsLandscape([self.application statusBarOrientation])){
+	if UIDeviceOrientationIsLandscape([self.application statusBarOrientation]){
 		self.appView.transform = CGAffineTransformScale(self.appView.transform, (self.bounds.size.height - self.windowBar.bounds.size.height) / self.appView.bounds.size.width, self.bounds.size.width / self.appView.bounds.size.height);
 	}else{
 		self.appView.transform = CGAffineTransformScale(self.appView.transform, self.bounds.size.width / self.appView.bounds.size.width, (self.bounds.size.height - self.windowBar.bounds.size.height) / self.appView.bounds.size.height);
@@ -279,23 +223,11 @@
 	frame.origin = CGPointZero;
 	frame.origin.y += self.windowBar.bounds.size.height;
 	self.appView.frame = frame;
-
-
 }
 
 - (void)stopButtonPressed{
 	[self.application suspend];
 }
 
-- (BOOL)showsExpandButton{
-	return true;
-}
-
-- (void)dealloc{
-	self.application = nil;
-	self.appView = nil;
-
-	[super dealloc];
-}
 
 @end

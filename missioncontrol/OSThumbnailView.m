@@ -2,6 +2,9 @@
 #import "OSThumbnailPlaceholder.h"
 #import "OSPaneThumbnail.h"
 
+
+
+
 @implementation OSThumbnailView
 @synthesize wrapperView = _wrapperView;
 @synthesize addDesktopButton = _addDesktopButton;
@@ -22,8 +25,6 @@
 
 
 - (id)init{
-
-
 
 	CGRect frame = [[UIScreen mainScreen] bounds];
 
@@ -54,14 +55,7 @@
 	[self addSubview:self.addDesktopButton];
 
 	self.shouldLayoutSubviews = true;
-
-
-
 	return self;
-}
-
-- (void)paneThumbnailTapped:(OSPaneThumbnail*)thumbnail{
-	[[OSSlider sharedInstance] scrollToPane:[thumbnail pane] animated:true];
 }
 
 -(void)layoutSubviews{
@@ -110,8 +104,6 @@
 
 
 -(void)willRotateToInterfaceOrientation: (UIInterfaceOrientation)orientation duration:(NSTimeInterval)duration{
-
-
 	CGRect frame = [[UIScreen mainScreen] bounds];
 
 	if(![self isPortrait]){
@@ -125,8 +117,6 @@
 	[self setFrame:frame];
 
 	[self alignSubviews];
-
-
 
 }
 
@@ -149,17 +139,13 @@
 
 - (void)addPane:(OSPane*)pane{
 
-
-
 	OSPaneThumbnail *thumbnail = [[OSPaneThumbnail alloc] initWithPane:pane];
-
-	thumbnail.delegate = self;
 
 	UIPanGestureRecognizer *panGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleThumbnailPanGesture:)];
 	panGesture.maximumNumberOfTouches = 1;
 	[thumbnail addGestureRecognizer:panGesture];
 
-
+	
 	UILongPressGestureRecognizer *longPressRecognizer = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleThumbnailLongPress:)];
 	[thumbnail addGestureRecognizer:longPressRecognizer];
 	[longPressRecognizer release];
@@ -168,18 +154,11 @@
 	[self alignSubviews];
 	[self updateSelectedThumbnail];
 
-	if([[OSViewController sharedInstance] missionControlIsActive])
-		[thumbnail performSelector:@selector(prepareForDisplay) withObject:nil afterDelay:2.0];
-
 	[panGesture release];
 	[thumbnail release];
-
-
 }
 
 - (void)removePane:(OSPane*)pane animated:(BOOL)animated{
-
-
 	OSPaneThumbnail *thumbnail;
 
 	for(OSPaneThumbnail *view in self.wrapperView.subviews){
@@ -326,8 +305,6 @@
 }
 
 - (void)addDesktopButtonWasTapped:(OSAddDesktopButton*)button{
-
-
 	OSDesktopPane *desktop = [[OSDesktopPane alloc] init];
 
 	[[OSPaneModel sharedInstance] addPaneToBack:desktop];
@@ -388,8 +365,6 @@
 	}
 
 	[desktop release];
-
-
 }
 
 - (BOOL)isPortrait:(UIInterfaceOrientation)orientation{
@@ -419,7 +394,7 @@
 				if(![window isKindOfClass:[OSWindow class]] || [[(OSDesktopPane*)[thumbnail pane] windows] containsObject:window])
 					continue;
 				CGPoint originInThumbnailWrapper = [[window superview] convertPoint:window.frame.origin toView:self.wrapperView];
-
+		
 				CGRect rectInWrapper = window.frame;
 				rectInWrapper.origin = originInThumbnailWrapper;
 

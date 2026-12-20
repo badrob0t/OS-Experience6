@@ -4,47 +4,20 @@
 #import <dispatch/dispatch.h>
 #import <GraphicsServices/GraphicsServices.h>
 #import <UIKit/UIKit.h>
+#import "launchpad/UIImage+StackBlur.h"
 #import <mach/mach_time.h>
 #import <IOKit/hid/IOHIDEventSystem.h>
 #import <substrate.h>
-#import "explorer/OSExplorerWindow.h"
-#import <rocketbootstrap.h>
-#import "OSPreferences.h"
-#import "tutorial/OSTutorialController.h"
+#import "OSRemoteRenderLayer.h"
+
 
 extern "C" void BKSTerminateApplicationForReasonAndReportWithDescription(NSString *app, int a, int b, NSString *description);
-extern "C" void BKSHIDServicesSystemGestureIsStealingEvents(BOOL stealing);
-
 extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CFStringRef entitlement, CFErrorRef *error);//In Security.framework
 
 #define notificationCenterID @"com.eswick.osexperience.notificationCenter"
-#define explorerIconDisplayName @"OS Explorer"
-#define explorerIconIdentifier @"com.eswick.osexperience.osexplorer"
 
 %group SpringBoard //Springboard hooks
 
-/* ------------------------------ */
-
-%hook SBBulletinWindowController
-
-- (BOOL)isBusy{
-	return false;
-}
-
-%end
-
-%hook SBSearchViewController
-
-- (void)_fadeForLaunchWithDuration:(double)arg1 completion:(id)arg2{
-
-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, arg1 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-    	[[OSViewController sharedInstance] setLaunchpadActive:false animated:true];
-	});
-
-	%orig;
-}
-
-%end
 
 %hook SBWallpaperView
 
@@ -54,268 +27,44 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 
 %end
 
-%hook SBPanGestureRecognizer
+%hook SBAppContextHostView
 
-- (id)initForHorizontalPanning{
-	self = %orig;
-	[[OSSlider sharedInstance] setSwipeGestureRecognizer:self];
-	return self;
++ (Class)layerClass{
+	return [OSRemoteRenderLayer class];
 }
 
-%end
-
-%hook SBScaleGestureRecognizer
-
-- (void)setRequiredDirectionality:(int)directionality{
-	%orig(0);
+- (void)setManager:(id)manager{
+	[(OSRemoteRenderLayer*)self.layer setManager:manager];
+	%orig;
 }
 
 %end
 
 %hook SBUIController
 
-%property (assign) BOOL switchAppGestureInProgress;
-%property (assign) BOOL switcherGestureInProgress;
-%property (assign) BOOL scaleGestureInProgress;
-
-- (void)_deviceLockStateChanged:(id)arg1{
 
 
-	if([[[arg1 userInfo] objectForKey:@"kSBNotificationKeyState"] boolValue]){
-		[[OSViewController sharedInstance] setLaunchpadActive:false animated:false];
-		[[(SpringBoard*)UIApp statusBarWindow] setAlpha:1.0];
-	}else{
-		[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
-			[[(SpringBoard*)UIApp statusBarWindow] setAlpha:0.0];
-		}completion:^(BOOL finished){
-		}];
-	}
-	%orig;
-
-
-}
-
-- (UIView*)contentView{
-	return [[OSViewController sharedInstance] iconContentView];
-}
-
-- (BOOL)allowSystemGestureType:(SBSystemGestureType)type atLocation:(struct CGPoint)arg2{
-
-	if([[OSTutorialController sharedInstance] inProgress])
-		return [[OSTutorialController sharedInstance] allowSystemGestureType:type atLocation:arg2];
-
-	if(type & SBSystemGestureTypeSuspendApp){
-		if(self.switchAppGestureInProgress || self.switcherGestureInProgress || [[OSViewController sharedInstance] missionControlIsActive])
-			return false;
-	}
-
-	if(type & SBSystemGestureTypeSwitcher){
-		if(self.switchAppGestureInProgress || self.scaleGestureInProgress)
-			return false;
-	}
-
-	if(type & SBSystemGestureTypeSwitchApp){
-		if(self.scaleGestureInProgress || self.switcherGestureInProgress || [[OSViewController sharedInstance] missionControlIsActive])
-			return false;
-	}
-
-	return %orig;
-}
-
-- (void)handleFluidVerticalSystemGesture:(SBPanGestureRecognizer*)arg1{
-
-	static BOOL upGestureWasRecognized = false;
-	static BOOL downGestureWasRecognized = false;
-
-	if([arg1 state] == UIGestureRecognizerStateBegan)
-		self.switcherGestureInProgress = true;
-
-	if([arg1 state] == UIGestureRecognizerStateEnded || [arg1 state] == UIGestureRecognizerStateCancelled){
-		upGestureWasRecognized = false;
-		downGestureWasRecognized = false;
-
-		self.switcherGestureInProgress = false;
-
-		BKSHIDServicesSystemGestureIsStealingEvents(false);
-
-		return;
-	}
-
-	if([arg1 cumulativeMotion] == [arg1 animationDistance]){
-		upGestureWasRecognized = false;
-		if(!downGestureWasRecognized){
-			[[OSViewController sharedInstance] handleDownGesture];
-			downGestureWasRecognized = true;
-		}
-	}else if([arg1 cumulativeMotion] == -[arg1 animationDistance]){
-		downGestureWasRecognized = false;
-		if(!upGestureWasRecognized){
-			[[OSViewController sharedInstance] handleUpGesture];
-			upGestureWasRecognized = true;
-		}
-
-	}
-
-}
-
-- (void)handleFluidScaleSystemGesture:(SBScaleGestureRecognizer*)arg1{
-
-	static BOOL launchpadClosing = false;
-
-	if([arg1 animationDistance] == 0)
-		return;
-
-	float percentage = [arg1 cumulativeMotion] / [arg1 animationDistance];
-
-	if([arg1 state] == UIGestureRecognizerStateBegan){
-		self.scaleGestureInProgress = true;
-		launchpadClosing = [[OSViewController sharedInstance] launchpadIsActive];
-
-		if(![[OSViewController sharedInstance] launchpadIsActive]){
-			[[[OSViewController sharedInstance] iconContentView] prepareForDisplay];
-		}
-
-		[[OSViewController sharedInstance] setLaunchpadAnimating:true];
-	}else if([arg1 state] == UIGestureRecognizerStateChanged){
-		if(!launchpadClosing){
-			[[OSViewController sharedInstance] setLaunchpadVisiblePercentage:-percentage];
-			if(![[[OSSlider sharedInstance] currentPane] showsDock])
-				[[OSViewController sharedInstance] setDockPercentage:1 - (-percentage)];
-		}else{
-			[[OSViewController sharedInstance] setLaunchpadVisiblePercentage:1 - (percentage)];
-			if(![[[OSSlider sharedInstance] currentPane] showsDock])
-				[[OSViewController sharedInstance] setDockPercentage:percentage];
-		}
-	}else if([arg1 state] == UIGestureRecognizerStateEnded){
-		BKSHIDServicesSystemGestureIsStealingEvents(false);
-
-		[[OSViewController sharedInstance] setLaunchpadAnimating:true];
-
-		if([arg1 completionTypeProjectingMomentumForInterval:3.0] != -1){
-			if(!launchpadClosing){
-				[UIView animateWithDuration:0.25
-					delay:0
-					options: UIViewAnimationOptionCurveEaseOut
-					animations:^{
-						[[OSViewController sharedInstance] setLaunchpadVisiblePercentage:1];
-						[[OSViewController sharedInstance] setDockPercentage:0.0];
-					}completion:^(BOOL completed){
-						self.scaleGestureInProgress = false;
-						[[OSViewController sharedInstance] setLaunchpadActive:true];
-						[[OSViewController sharedInstance] setLaunchpadAnimating:false];
-					}];
-			}else{
-				[UIView animateWithDuration:0.25
-					delay:0
-					options: UIViewAnimationOptionCurveEaseOut
-					animations:^{
-						self.scaleGestureInProgress = false;
-						[[OSViewController sharedInstance] setLaunchpadVisiblePercentage:0];
-						[[OSViewController sharedInstance] setLaunchpadActive:false];
-						[[OSSlider sharedInstance] updateDockPosition];
-					}completion:^(BOOL completed){
-						[[OSViewController sharedInstance] setLaunchpadAnimating:false];
-					}];
-			}
-		}else{
-			[UIView animateWithDuration:0.25
-				delay:0
-				options: UIViewAnimationOptionCurveEaseOut
-				animations:^{
-					self.scaleGestureInProgress = false;
-					[[OSSlider sharedInstance] updateDockPosition];
-					[[OSViewController sharedInstance] setLaunchpadVisiblePercentage:0];
-				}completion:^(BOOL completed){
-					[[OSViewController sharedInstance] setLaunchpadActive:false];
-					[[OSViewController sharedInstance] setLaunchpadAnimating:false];
-				}];
-		}
-	}else if([arg1 state] == UIGestureRecognizerStateCancelled){
-		self.scaleGestureInProgress = false;
-	}
-}
-
-- (void)_switchAppGestureBegan:(double)arg1{
-	for(UIGestureRecognizer *recognizer in [[OSSlider sharedInstance] gestureRecognizers]){
-		if([recognizer isKindOfClass:objc_getClass("UIScrollViewPagingSwipeGestureRecognizer")]){
-			recognizer.enabled = false;
-		}
-	}
-
-	self.switchAppGestureInProgress = true;
-
-	if(![[OSViewController sharedInstance] launchpadIsAnimating] && ![[OSViewController sharedInstance] launchpadIsActive])
-		[[OSSlider sharedInstance] beginPaging];
-}
-
-- (void)_switchAppGestureChanged:(double)arg1{
-	if(![[OSViewController sharedInstance] launchpadIsAnimating] && ![[OSViewController sharedInstance] launchpadIsActive])
-		[[OSSlider sharedInstance] updatePaging:arg1];
-}
-
-- (void)_switchAppGestureCancelled{
-	[[OSSlider sharedInstance] swipeGestureEndedWithCompletionType:0 cumulativePercentage:0];
-}
-
-- (void)_switchAppGestureEndedWithCompletionType:(long long)arg1 cumulativePercentage:(double)arg2{
-	self.switchAppGestureInProgress = false;
-
-	if(![[OSViewController sharedInstance] launchpadIsAnimating] && ![[OSViewController sharedInstance] launchpadIsActive])
-		[[OSSlider sharedInstance] swipeGestureEndedWithCompletionType:arg1 cumulativePercentage:arg2];
-}
-
-- (void)_setToggleSwitcherAfterLaunchApp:(id)arg1{
-}
-
-- (BOOL)isAppSwitcherShowing{
-	return [[OSViewController sharedInstance] missionControlIsActive];
-}
-
-- (BOOL)_activateAppSwitcherFromSide:(int)arg1{
-	[[OSViewController sharedInstance] setMissionControlActive:true animated:true];
-	return true;
-}
-
-static BOOL preventSwitcherDismiss = false;
-- (void)dismissSwitcherAnimated:(BOOL)arg1{
-
-
-	if(!preventSwitcherDismiss)
-		[[OSViewController sharedInstance] setMissionControlActive:false animated:arg1];
-
-
-}
-
-- (void)activateApplicationAnimated:(id)arg1{
-	preventSwitcherDismiss = true;
-	%orig;
-	preventSwitcherDismiss = false;
-}
-
-- (void)_toggleSwitcher{
-
+- (BOOL)activateSwitcher{
 
 	if([[OSViewController sharedInstance] missionControlIsActive])
 		[[OSViewController sharedInstance] setMissionControlActive:false animated:true];
 	else
 		[[OSViewController sharedInstance] setMissionControlActive:true animated:true];
-
-
+	return true;
 }
 
 
-- (id)init{
-
-
+-(id)init{
 	self = %orig;
 
-	[MSHookIvar<UIView*>(self, "_contentView") removeFromSuperview];
+	[[self rootView] removeFromSuperview];
 
 	OSViewController *viewController = [OSViewController sharedInstance];
 
 
 	[[UIApp keyWindow] setRootViewController:viewController];
 	[viewController.view setFrame:[[UIScreen mainScreen] bounds]];
+
 
 	CPDistributedMessagingCenter *messagingCenter;
 	messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.backboardserver"];
@@ -325,14 +74,13 @@ static BOOL preventSwitcherDismiss = false;
 	NSDictionary *dictionary = [NSDictionary dictionaryWithObjects:objects forKeys:keys];
 
 	[messagingCenter sendMessageAndReceiveReplyName:@"setKeyWindowContext" userInfo:dictionary];
-
-
 	return self;
 }
 
 
 
 - (void)window:(id)arg1 willAnimateRotationToInterfaceOrientation:(int)arg2 duration:(double)arg3{
+	%orig;
 
 
 	int degrees;
@@ -352,8 +100,8 @@ static BOOL preventSwitcherDismiss = false;
 			break;
 	}
 
-
-
+	
+	
 	[[OSSlider sharedInstance] setPageIndexPlaceholder:[[OSSlider sharedInstance] currentPageIndex]];
 
 
@@ -361,109 +109,69 @@ static BOOL preventSwitcherDismiss = false;
 		UIView *osView = [[OSViewController sharedInstance] view];
 		osView.transform = CGAffineTransformMakeRotation(DegreesToRadians(degrees));
 		[osView setFrame:[[UIScreen mainScreen] bounds]];
+		[[objc_getClass("SBIconController") sharedInstance] willAnimateRotationToInterfaceOrientation:arg2 duration:arg3];
 	}completion:^(BOOL finished){
 
     }];
 
 	[[OSSlider sharedInstance] willRotateToInterfaceOrientation:arg2 duration:arg3];
 	[[OSThumbnailView sharedInstance] willRotateToInterfaceOrientation:arg2 duration:arg3];
-	[[OSTutorialController sharedInstance] willRotateToInterfaceOrientation:arg2 duration:arg3];
-
-	%orig;
-
-	[[OSSlider sharedInstance] updateDockPosition];
 
 
+	[[objc_getClass("SBIconController") sharedInstance] prepareToRotateFolderAndSlidingViewsToOrientation:arg2];
+
+
+	[[[[OSViewController sharedInstance] iconContentView] wallpaperView] setOrientation:arg2 duration:arg3];
 }
 
-- (BOOL)hasPendingAppActivatedByGesture{
+
+%end
+
+
+
+
+%hook SBScaleGestureRecognizer
+
+
+-(BOOL)sendsTouchesCancelledToApplication{
 	return true;
 }
 
-%end
-
-%hook SBBacklightController
-
-- (void)_lockScreenDimTimerFired{
-	if([[OSTutorialController sharedInstance] inProgress])
-		return;
-	%orig;
+-(BOOL)shouldReceiveTouches{
+	return false;
 }
 
 %end
 
-%hook SBIconListView
 
-- (void)prepareToRotateToInterfaceOrientation:(UIInterfaceOrientation)arg1{
-	self.transform = CGAffineTransformIdentity;
-	%orig;
+%hook SBPanGestureRecognizer
+
+-(BOOL)sendsTouchesCancelledToApplication{
+	return true;
+}
+
+-(BOOL)shouldReceiveTouches{
+	if([self isKindOfClass:[%c(SBOffscreenSwipeGestureRecognizer) class]])
+		return true;
+	else
+		return false;
+
+
 }
 
 %end
 
-%hook SBLockScreenViewController
 
-static dispatch_once_t onceToken;
-
-- (void)finishUIUnlockFromSource:(int)arg1{
-	%orig;
-
-	if(![[NSUserDefaults standardUserDefaults] boolForKey:@"SBUseSystemGestures"] && [prefs SHOW_MG_POPUP]){
-		dispatch_once (&onceToken, ^{
-			UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"Multitasking Gestures not enabled." message:@"Multitasking gestures are not enabled. Some features of OS Experience may be unavailable. Turn them on now?" delegate:self cancelButtonTitle:@"Don't ask again." otherButtonTitles:@"Yes", @"No", nil];
-			[alert show];
-			[alert release];
-		});
-	}
-
-	[[OSSlider sharedInstance] updateDockPosition];
-}
-
-%new
-- (void)alertView:(UIAlertView *)alertView clickedButtonAtIndex:(int)buttonIndex {
-	if(buttonIndex == 0){
-		//Don't ask again
-		[prefs setSHOW_MG_POPUP:false];
-	}else if(buttonIndex == 1){
-		//Yes
-		[[NSUserDefaults standardUserDefaults] setBool:true forKey:@"SBUseSystemGestures"];
-		[UIApp userDefaultsDidChange:@"SBUseSystemGestures"];
-	}
-}
-
-%end
 
 %hook SpringBoard
 
-- (void)_lockButtonDownFromSource:(int)arg1{
-
-	if([[OSTutorialController sharedInstance] inProgress]){
+-(void)sendEvent:(id)arg1{
+	if([arg1 isKindOfClass:[%c(UIMotionEvent) class]]){
+		%orig;
 		return;
 	}
-
-	%orig;
-}
-
-- (void)_lockButtonUpFromSource:(int)arg1{
-
-	if([[OSTutorialController sharedInstance] inProgress]){
-		return;
-	}
-
-	%orig;
-}
-
-- (id)_accessibilityFrontMostApplication{
-	return nil;
-}
-
-- (void)sendEvent:(id)arg1{
 
 	GSEventRef event = [arg1 _gsEvent];
-
-	if(event == NULL){
-		%orig; return;
-	}
 
 	if(GSEventGetType(event) == kGSEventDeviceOrientationChanged){
 		for(OSAppPane *appPane in [[OSPaneModel sharedInstance] panes]){
@@ -474,113 +182,56 @@ static dispatch_once_t onceToken;
 		}
 	}
 
-	%orig;
-}
-
-- (void)_handleMenuButtonEvent{
-
-
-
-	if([[%c(SBNotificationCenterController) sharedInstance] isVisible]){
-		[[%c(SBNotificationCenterController) sharedInstance] dismissAnimated:true];
-		return;
-	}
-
-	if([%c(SBAssistantController) isAssistantVisible]){
-		SBAssistantController *controller = [%c(SBAssistantController) sharedInstanceIfExists];
-		[controller _dismissForMainScreenAnimated:true duration:[controller _defaultAnimatedDismissDurationForMainScreen] completion:nil];
-		return;
-	}
-
-	if([UIApp isLocked])
-		return;
-
-	if([[OSViewController sharedInstance] launchpadIsActive])
-		[[OSViewController sharedInstance] setLaunchpadActive:false animated:true];
-	else
-		[[OSViewController sharedInstance] setLaunchpadActive:true animated:true];
-
-
-}
-
-- (void)applicationDidFinishLaunching:(id)arg1{
-
-	%orig;
-
-	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.springboardserver"];
-	rocketbootstrap_distributedmessagingcenter_apply(messagingCenter);
-	[messagingCenter runServerOnCurrentThread];
-	[messagingCenter registerForMessageName:@"forceClassic" target:self selector:@selector(handleMessageNamed:withUserInfo:)];
-	[messagingCenter registerForMessageName:@"checkin" target:self selector:@selector(handleMessageNamed:withUserInfo:)];
-	[messagingCenter registerForMessageName:@"frontmostApp" target:self selector:@selector(handleFrontmostAppRequest:withUserInfo:)];
-	[messagingCenter registerForMessageName:@"shortcut" target:self selector:@selector(handleShortcut:withUserInfo:)];
-
-	if(![[OSPreferences sharedInstance] TUTORIAL_SHOWN])
-		[[OSTutorialController sharedInstance] beginTutorial];
-
-
-}
-
-%new
-- (NSDictionary *)handleShortcut:(NSString *)name withUserInfo:(NSDictionary *)userinfo {
-	if([[userinfo objectForKey:@"key"] intValue] == ARROW_LEFT_KEY){
-
-		if([[OSSlider sharedInstance] currentPageIndex] > 0){
-			[[OSSlider sharedInstance] scrollToPane:[[OSPaneModel sharedInstance] paneAtIndex:[[OSSlider sharedInstance] currentPageIndex] - 1] animated:true];
-		}
-
-	}else if([[userinfo objectForKey:@"key"] intValue] == ARROW_RIGHT_KEY){
-		if([[OSSlider sharedInstance] currentPageIndex] < [[OSPaneModel sharedInstance] count] - 1){
-			[[OSSlider sharedInstance] scrollToPane:[[OSPaneModel sharedInstance] paneAtIndex:[[OSSlider sharedInstance] currentPageIndex] + 1] animated:true];
-		}
-	}
-
-	return nil;
-}
-
-%new
-- (NSDictionary *)handleFrontmostAppRequest:(NSString *)name withUserInfo:(NSDictionary *)userinfo {
-	NSString *bundleID = [self frontmostApp] ? [[self frontmostApp] displayIdentifier] : @"com.apple.springboard";
-
-	return @{ @"bundleID" : bundleID };
-}
-
-%new
-- (SBApplication*)frontmostApp{
-
-	if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSAppPane class]] && ![[OSViewController sharedInstance] launchpadIsActive]){
-		return [(OSAppPane*)[[OSSlider sharedInstance] currentPane] application];
-	}else if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSDesktopPane class]] && ![[OSViewController sharedInstance] launchpadIsActive]){
-		OSDesktopPane *pane = (OSDesktopPane*)[[OSSlider sharedInstance] currentPane];
-		if([pane activeWindow]){
-			if([[pane activeWindow] isKindOfClass:[OSAppWindow class]]){
-				return [(OSAppWindow*)[pane activeWindow] application];
+	if(GSEventGetType(event) == kGSEventKeyUp || GSEventGetType(event) == kGSEventKeyDown){
+		if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSAppPane class]] && ![[OSViewController sharedInstance] launchpadIsActive]){
+			const GSEventRecord* record = _GSEventGetGSEventRecord(event);
+			GSSendEvent(record, (mach_port_t)[[(OSAppPane*)[[OSSlider sharedInstance] currentPane] application] eventPort]);
+			return;
+		}else if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSDesktopPane class]] && ![[OSViewController sharedInstance] launchpadIsActive]){
+			OSDesktopPane *pane = (OSDesktopPane*)[[OSSlider sharedInstance] currentPane];
+			if([pane activeWindow]){
+				if([[pane activeWindow] isKindOfClass:[OSAppWindow class]]){
+					const GSEventRecord* record = _GSEventGetGSEventRecord(event);
+					GSSendEvent(record, (mach_port_t)[[(OSAppWindow*)[pane activeWindow] application] eventPort]);
+				}
 			}
 		}
 	}
 
-	return nil;
+	%orig;
+}
+
+- (void)_handleMenuButtonEvent{
+	if([[%c(SBAwayController) sharedAwayController] isLocked])
+		return;
+	if([[OSViewController sharedInstance] launchpadIsActive])
+		[[OSViewController sharedInstance] setLaunchpadActive:false animated:true];
+	else
+		[[OSViewController sharedInstance] setLaunchpadActive:true animated:true];
+}
+
+- (void)applicationDidFinishLaunching:(id)arg1{
+	%orig;
+
+	CPDistributedNotificationCenter* notificationCenter = [CPDistributedNotificationCenter centerNamed:notificationCenterID];
+	[notificationCenter startDeliveringNotificationsToMainThread];
+ 
+	NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+	[nc addObserver:self
+       	selector:@selector(notificationRecieved:)
+        name:@"cancelTouches"
+        object:notificationCenter
+    ];
 }
 
 %new
-- (NSDictionary *)handleMessageNamed:(NSString *)name withUserInfo:(NSDictionary *)userinfo {
-
-	if([name isEqualToString:@"checkin"])
-		return @{};
-
-
-	SBApplication *app = [[%c(SBApplicationController) sharedInstance] applicationWithDisplayIdentifier:[userinfo objectForKey:@"bundleID"]];
-
-	if([app forceClassic]){
-		return @{@"forceClassic" : @(true)};
-	}else{
-		return @{@"forceClassic" : @(false)};
-	}
-
+- (void)notificationRecieved:(NSNotification *)notification {
+	[UIApp _cancelAllTouches];
 }
 
-
 %end
+
+
 
 %hook SBHandMotionExtractor
 
@@ -590,17 +241,13 @@ static dispatch_once_t onceToken;
 		for(OSDesktopPane *pane in [[OSPaneModel sharedInstance] panes]){
 			if(![pane isKindOfClass:[OSDesktopPane class]])
 				continue;
-			for(int i = [pane.subviews count] - 1; i > 0; i--){
-				OSWindow *window = [pane.subviews objectAtIndex:i];
-				if(![window isKindOfClass:[OSWindow class]])
+			for(OSAppWindow *appWindow in pane.subviews){
+				if(![appWindow isKindOfClass:[OSAppWindow class]])
 					continue;
-				CGPoint point = [[[OSViewController sharedInstance] view] convertPoint:arg1[0].location toView:window];
-				if([window pointInside:point withEvent:nil]){
-					dispatch_async(dispatch_get_main_queue(), ^{
-						[pane bringSubviewToFront:window];
-						[pane setActiveWindow:window];
-					});
-					return;
+				CGPoint point = [[[OSViewController sharedInstance] view] convertPoint:arg1[0].location toView:appWindow];
+				if([appWindow pointInside:point withEvent:nil]){
+					[pane bringSubviewToFront:appWindow];
+					[pane setActiveWindow:appWindow];
 				}
 			}
 		}
@@ -610,25 +257,13 @@ static dispatch_once_t onceToken;
 }
 %end
 
-%hook SBWindowContextHostManager
 
-- (id)hostViewForRequester:(id)arg1 enableAndOrderFront:(_Bool)arg2{
-	if([arg1 isEqualToString:@"com.apple.springboard.launchwithzoomanimation"] || [arg1 isEqualToString:@"SBUIAnimationLockScreenToAppZoomIn"])
-		return nil;
-
-	return %orig;
-}
-
-%end
 
 %hook SBApplication
 
-%property (assign) BOOL forceClassic;
-%property (assign, getter=isRelaunching) BOOL relaunching;
-
 - (void)setDisplaySetting:(unsigned int)arg1 value:(id)arg2{
 	%orig;
-	if(arg1 == 4){//Rotation changed
+	if(arg1 == 5){//Rotation changed
 		for(OSPane *pane in [[OSPaneModel sharedInstance] panes]){
 			if([pane isKindOfClass:[OSDesktopPane class]]){
 				for(OSAppWindow *window in pane.subviews){
@@ -647,21 +282,10 @@ static dispatch_once_t onceToken;
 
 			}
 		}
-		for(OSPaneThumbnail *thumbnail in [[[OSThumbnailView sharedInstance] wrapperView] subviews]){
-			[thumbnail layoutSubviews];
-		}
 	}
 }
 
 -(void)didExitWithInfo:(id)arg1 type:(int)arg2{
-
-
-
-	if([self isRelaunching]){
-		%orig;
-		[self performSelector:@selector(launch) withObject:nil afterDelay:1];
-		return;
-	}
 
 	OSAppPane *appPane = nil;
 
@@ -673,8 +297,6 @@ static dispatch_once_t onceToken;
 			appPane = pane;
 	}
 
-	OSAppWindow *foundWindow = nil;
-	OSDesktopPane *foundDesktop = nil;
 
 	if(appPane){
 		[[OSPaneModel sharedInstance] removePane:appPane];
@@ -688,26 +310,22 @@ static dispatch_once_t onceToken;
 				if(![window isKindOfClass:[OSAppWindow class]])
 					continue;
 				if(window.application == self){
-					foundDesktop = desktop;
-					foundWindow = window;
+					[desktop.windows removeObject:window];
+					[window removeFromSuperview];
 				}
 			}
 
 		}
 	}
 
-	[foundDesktop.windows removeObject:foundWindow];
-	[foundWindow removeFromSuperview];
+
 
     %orig;
-
-
 }
 
 
 -(void)didSuspend{
-	return;
-
+	
 	OSAppPane *appPane = nil;
 
 	for(OSAppPane *pane in [[OSPaneModel sharedInstance] panes]){
@@ -737,44 +355,39 @@ static dispatch_once_t onceToken;
 }
 
 %new
-- (BOOL)rotateToInterfaceOrientation:(int)orientation{
+-(void)rotateToInterfaceOrientation:(int)orientation{
+
+	uint8_t orientationEvent[sizeof(GSEventRecord) + sizeof(GSDeviceOrientationInfo)];
 
 	struct GSOrientationEvent {
-		GSEventRecord record;
-		GSDeviceOrientationInfo orientationInfo;
-	} event;
+        GSEventRecord record;
+        GSDeviceOrientationInfo orientationInfo;
+    } * event = (struct GSOrientationEvent*) &orientationEvent;
+    
+	event->record.type = kGSEventDeviceOrientationChanged;
+	event->record.timestamp = mach_absolute_time();
+	event->record.senderPID = getpid();
+	event->record.infoSize = sizeof(GSDeviceOrientationInfo);
+	event->orientationInfo.orientation = orientation;
+	
+	
+	GSSendEvent((GSEventRecord*)event, (mach_port_t)[self eventPort]);
 
-	bzero(&event, sizeof(event));
-
-	event.record.type = kGSEventDeviceOrientationChanged;
-	event.record.flags = (GSEventFlags)0;
-	event.record.infoSize = 4;
-	event.orientationInfo.orientation = orientation;
-
-	int success = GSSendEvent((GSEventRecord*)&event, (mach_port_t)[self eventPort]);
-
-	return (success == 0);
 }
 
 -(void)willActivate{
 	%orig;
 	[self addToSlider];
+ 
 }
 
 - (void)didLaunch:(BKSApplicationProcessInfo*)arg1{
-
-
-	if([self isRelaunching])
-		[self setRelaunching:false];
-
 	%orig;
-
 	if([arg1 suspended]){
 		return;
 	}
 
 	[self addToSlider];
-
 
 }
 
@@ -783,29 +396,12 @@ static dispatch_once_t onceToken;
 -(void)addToSlider{
 	BOOL found = false;
 
-	OSAppPane *foundPane = nil;
-	OSAppWindow *foundWindow = nil;
-
 	for(OSAppPane *pane in [[OSPaneModel sharedInstance] panes]){
 		if(![pane isKindOfClass:[OSAppPane class]]){
 			continue;
 		}
 		if(pane.application == self){
 			found = true;
-			foundPane = pane;
-		}
-	}
-
-	for(OSDesktopPane *desktopPane in [[OSPaneModel sharedInstance] panes]){
-		if(![desktopPane isKindOfClass:[OSDesktopPane class]])
-			continue;
-		for(OSAppWindow *window in desktopPane.windows){
-			if(![window isKindOfClass:[OSAppWindow class]])
-				continue;
-			if(window.application == self){
-				found = true;
-				foundWindow = window;
-			}
 		}
 	}
 
@@ -838,28 +434,13 @@ static dispatch_once_t onceToken;
 
 		[[OSPaneModel sharedInstance] addPaneToBack:appPane];
 		[self activate];
-
-		[[OSSlider sharedInstance] scrollToPane:appPane animated:true];
-
 		[appPane release];
-	}
-
-	if(found){
-		if(foundPane){
-			[[OSSlider sharedInstance] scrollToPane:foundPane animated:true];
-		}
-		if(foundWindow){
-			[foundWindow resetHostView];
-			[[OSSlider sharedInstance] scrollToPane:[[OSPaneModel sharedInstance] desktopPaneContainingWindow:foundWindow] animated:true];
-		}
 	}
 
 }
 
 - (void)activate{
 	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.backboardserver"];
-
-	rocketbootstrap_distributedmessagingcenter_apply(messagingCenter);
 
 	NSArray *keys = [NSArray arrayWithObjects:@"bundleIdentifier", nil];
 	NSArray *objects = [NSArray arrayWithObjects:[self displayIdentifier], nil];
@@ -872,9 +453,9 @@ static dispatch_once_t onceToken;
 
 %new
 - (void)suspend{
-	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.backboardserver"];
 
-	rocketbootstrap_distributedmessagingcenter_apply(messagingCenter);
+    
+	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.backboardserver"];
 
 	NSArray *keys = [NSArray arrayWithObjects:@"bundleIdentifier", @"performOriginals", nil];
 	NSArray *objects = [NSArray arrayWithObjects:[self displayIdentifier], [NSNumber numberWithBool:true], nil];
@@ -887,152 +468,110 @@ static dispatch_once_t onceToken;
 
 }
 
-%new
-- (void)relaunch{
-	[self setRelaunching:true];
-	[self suspend];
-}
-
-%new
-- (void)launch{
-	SBIconModel *iconModel = MSHookIvar<SBIconModel*>([%c(SBIconController) sharedInstance], "_iconModel");
-	SBIcon *icon = [iconModel applicationIconForDisplayIdentifier:[self bundleIdentifier]];
-
-	[self icon:icon launchFromLocation:0];
-}
 
 %end
 
-%hook SBToAppWorkspaceTransaction
 
-- (void)performToAppStateCleanup{
-	preventSwitcherDismiss = true;
+%hook SBFolderSlidingView
+
+- (id)initWithPosition:(int)arg1 folderView:(id)arg2{
+	self = %orig;
+
+	[[self valueForKey:@"dockView"] setHidden:true];
+	[[self valueForKey:@"outgoingDockView"] setHidden:true];
+	[[self valueForKey:@"wallpaperView"] setImage:[[[[OSViewController sharedInstance] iconContentView] wallpaperView] image]];
+
+
+	return self;
+}
+
+
+%end
+
+%hook SBAwayController
+
+-(void)lock{
+	[[OSViewController sharedInstance] setLaunchpadActive:false animated:false];
+    %orig;
+}
+
+- (void)setLocked:(BOOL)arg1{
+	if(!arg1){
+		[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{	
+			[[(SpringBoard*)UIApp statusBarWindow] setAlpha:0.0];
+		}completion:^(BOOL finished){
+		}];
+	}else{
+		[[(SpringBoard*)UIApp statusBarWindow] setAlpha:1.0];
+	}
 	%orig;
-	preventSwitcherDismiss = false;
 }
 
 %end
+
+
 
 %hook SBIconController
 
+
 -(void)iconWasTapped:(SBApplicationIcon*)arg1{
-
-
 	if(![[arg1 application] isRunning]){
-		[[arg1 application] icon:arg1 launchFromLocation:0];
+		[arg1 launchFromViewSwitcher];
 	}else{
 		[[arg1 application] addToSlider];
 	}
 
 
+	for(OSAppPane *pane in [[OSSlider sharedInstance] subviews]){
+		if(![pane isKindOfClass:[OSAppPane class]])
+			continue;
+
+		if(pane.application == arg1.application){
+			[[OSSlider sharedInstance] scrollToPane:pane animated:true];
+		}
+	}
+
 }
 
+
 -(void)iconTapped:(SBIconView*)arg1{
-
-
-	[arg1 setHighlighted:false];
-
     if(![[OSViewController sharedInstance] launchpadIsActive]){
         %orig;
         return;
     }
-
+    
     if([[arg1 icon] isFolderIcon] || [[arg1 icon] isNewsstandIcon]){
-        [[arg1 icon] launchFromLocation:0];
+        [[arg1 icon] launch];
     }else{
         [[OSViewController sharedInstance] deactivateLaunchpadWithIconView:arg1];
         %orig;
     }
 
-
 }
 
-- (void)_resetRootIconLists{
-	%orig;
-
-	[[[OSViewController sharedInstance] dock] removeFromSuperview];
-
-	[[OSViewController sharedInstance] setDock:[[[[objc_getClass("SBIconController") sharedInstance] _rootFolderController] contentView] dockView]];
-	CGRect dockFrame = [[[OSViewController sharedInstance] dock] frame];
-	dockFrame.origin.y = [[UIScreen mainScreen] bounds].size.height - dockFrame.size.height;
-	[[[OSViewController sharedInstance] dock] setFrame:dockFrame];
-	[[[OSViewController sharedInstance] view] addSubview:[[OSViewController sharedInstance] dock]];
-}
-
-- (void)willRotateToInterfaceOrientation:(long long)arg1 duration:(double)arg2{
-
-
-	[[[OSViewController sharedInstance] iconContentView] contentView].transform = CGAffineTransformIdentity;
-	%orig;
-
-
-}
 
 %end
 
-/* Block app launch animation */
 
-%hook SBUIAnimationZoomUpAppFromHome
+//App launch animations
+%hook SBAppToAppTransitionView
 
-- (void)prepareZoom{
+
+-(id)initWithFrame:(CGRect)arg1{
+	self = %orig;
+	[self setHidden:true];
+	return self;
 }
+
 
 %end
 
-%hook SBUIAnimationController
 
-- (void)__cleanupAnimation{
-	[self _setAnimationState:3];
-	[self _releaseActivationAssertion];
-	[[NSNotificationCenter defaultCenter] removeObserver:self name:@"SBApplicationActivationStateDidChange" object:nil];
-	[[%c(SBAlertItemsController) sharedInstance] setForceAlertsToPend:false forReason:[self _animationIdentifier]];
+%hook SBUIAnimationZoomUpApp
 
-	[UIWindow _synchronizeDrawing];
-}
-
-- (void)dealloc{
-	[self _setAnimationState:4];
-	%orig;
-}
-
-%end
-
-%hook SBUIMainScreenAnimationController
-
-- (void)_cleanupAnimation{
-}
-
-%end
-
-%hook SBRootFolderController
-
-- (void)setDockOffscreenFraction:(double)arg1{
-}
-
-%end
-
-%hook SBAppToAppWorkspaceTransaction
-
-- (void)_commit{
-
-
-	[self _setupAnimation];
-	[self _kickOffActivation];
-
-	SBUIAnimationController *animationController = MSHookIvar<SBUIAnimationController*>(self, "_animationController");
-	[animationController beginAnimation];
-
-	struct objc_super superInfo = {
-        self,
-        [self superclass]
-    };
-
-    objc_msgSendSuper(&superInfo, @selector(_commit));
-
-    [self animationController:nil willBeginAnimation:nil];
-    [self animationControllerDidFinishAnimation:nil];
-
-
+- (void)_startAnimation{
+	[self animationDidStop:@"AnimateResumption" finished:[NSNumber numberWithInt:1] context:0x0];
+	[self _cleanupAnimation];
 }
 
 %end
@@ -1047,18 +586,13 @@ static dispatch_once_t onceToken;
 %end
 
 MSHook (CFTypeRef, SecTaskCopyValueForEntitlement, void *task, CFStringRef entitlement, CFErrorRef *error){
-
-
-
 	CFTypeRef value = _SecTaskCopyValueForEntitlement(task, entitlement, error);
 
 	NSString *nsEntitlement = (NSString*)entitlement;
 	if([nsEntitlement isEqualToString:@"com.apple.springboard.openurlinbackground"]){
 		value = kCFBooleanTrue;
 	}
-
-
-
+	
 	return value;
 }
 
@@ -1081,9 +615,8 @@ static BOOL missionControlActive;
 	self = %orig;
 
 
-	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.backboardserver"];
-	rocketbootstrap_distributedmessagingcenter_apply(messagingCenter);
-
+	CPDistributedMessagingCenter *messagingCenter;
+	messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.backboardserver"];
 	[messagingCenter runServerOnCurrentThread];
 	[messagingCenter registerForMessageName:@"activate" target:self selector:@selector(handleMessageNamed:withUserInfo:)];
 	[messagingCenter registerForMessageName:@"setApplicationPerformOriginals" target:self selector:@selector(handleMessageNamed:withUserInfo:)];
@@ -1097,17 +630,17 @@ static BOOL missionControlActive;
 %new
 - (NSDictionary *)handleMessageNamed:(NSString *)name withUserInfo:(NSDictionary *)userinfo {
 	if([name isEqualToString:@"activate"]){
-
+	
 		BKApplication *application = [self applicationForBundleIdentifier:[userinfo objectForKey:@"bundleIdentifier"]];
-		[application _activate:nil];
 
 		BKWorkspaceServer *server = [self workspaceForApplication:application];
-		[server _activate:application activationSettings:nil deactivationSettings:nil token:[[%c(BKSWorkspaceActivationTokenFactory) sharedInstance] generateToken] completion:nil];
-
+	
+		[server _activate:application activationSettings:nil deactivationSettings:nil token:[objc_getClass("BKSWorkspaceActivationToken") token]];
+	
 	}else if([name isEqualToString:@"setApplicationPerformOriginals"]){
 		BKApplication *application = [self applicationForBundleIdentifier:[userinfo objectForKey:@"bundleIdentifier"]];
 		[application setPerformOriginals:[[userinfo objectForKey:@"performOriginals"] boolValue]];
-
+		
 	}else if([name isEqualToString:@"setKeyWindowContext"]){
 		springBoardContext = [(NSNumber*)[userinfo objectForKey:@"context"] intValue];
 	}else if([name isEqualToString:@"setMissionControlActivated"]){
@@ -1119,6 +652,9 @@ static BOOL missionControlActive;
 	return nil;
 }
 
+- (unsigned int)currentEventPort{
+	return [self portForBundleIdentifier:@"com.apple.springboard"];
+}
 %end
 
 
@@ -1150,9 +686,24 @@ static CPDistributedNotificationCenter *center;
 %end
 
 
+
+
+
+
 %hook BKApplication
 
-%property (assign) BOOL performOriginals;
+static char originalsKey;
+
+%new
+- (void)setPerformOriginals:(BOOL)performOriginals{
+	objc_setAssociatedObject(self, &originalsKey, [NSNumber numberWithBool:performOriginals], OBJC_ASSOCIATION_RETAIN);
+}
+
+%new
+- (BOOL)performOriginals{
+	return [objc_getAssociatedObject(self, &originalsKey) boolValue];
+}
+
 
 -(void)_deactivate:(id)arg1{
 	if([self performOriginals]){
@@ -1170,24 +721,11 @@ static CPDistributedNotificationCenter *center;
 
 %end
 
-BOOL checkin_with_springboard(){
-	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.springboardserver"];
-	NSDictionary *response = [messagingCenter sendMessageAndReceiveReplyName:@"checkin" userInfo:nil];
-
-	if(response)
-		return true;
-	else
-		return false;
-}
-
 //Gesture fix
 static BOOL OSGestureInProgress = false;
 %hook CAWindowServerDisplay
 
 - (unsigned int)contextIdAtPosition:(CGPoint)arg1{
-	if(!checkin_with_springboard())
-		return %orig;
-
 	if(OSGestureInProgress || missionControlActive){
 		return springBoardContext;
 	}else{
@@ -1196,29 +734,64 @@ static BOOL OSGestureInProgress = false;
 }
 %end
 
-%hook BKEventFocusManager
+static IOHIDEventSystemCallback eventCallback = NULL;
 
-- (id)destinationForEventFromDisplay:(id)arg1 {
-	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.springboardserver"];
-	NSDictionary *response = [messagingCenter sendMessageAndReceiveReplyName:@"frontmostApp" userInfo:nil];
+void resetTouches(void* target, void* refcon, IOHIDServiceRef service, IOHIDEventRef event){
+	IOHIDEventRef eventNegator = IOHIDEventCreateCopy(kCFAllocatorDefault, event);
 
-	return [[[objc_getClass("BKEventFocusDestination") alloc] initWithClientID:[response objectForKey:@"bundleID"]] autorelease];
+	CFArrayRef children = IOHIDEventGetChildren(eventNegator);
+
+	for(int i = 0; i < CFArrayGetCount(children); i++){
+		IOHIDEventSetIntegerValue((IOHIDEventRef)CFArrayGetValueAtIndex(children, i), kIOHIDEventFieldDigitizerTouch, 0);
+		IOHIDEventSetIntegerValue((IOHIDEventRef)CFArrayGetValueAtIndex(children, i), kIOHIDEventFieldDigitizerRange, 0);
+		IOHIDEventSetIntegerValue((IOHIDEventRef)CFArrayGetValueAtIndex(children, i), kIOHIDEventFieldDigitizerEventMask, 3);
+	}
+
+	eventCallback(target, refcon, service, eventNegator);
+
+	for(int i = 0; i < CFArrayGetCount(children); i++){
+		IOHIDEventSetIntegerValue((IOHIDEventRef)CFArrayGetValueAtIndex(children, i), kIOHIDEventFieldDigitizerTouch, 1);
+		IOHIDEventSetIntegerValue((IOHIDEventRef)CFArrayGetValueAtIndex(children, i), kIOHIDEventFieldDigitizerRange, 1);
+		IOHIDEventSetIntegerValue((IOHIDEventRef)CFArrayGetValueAtIndex(children, i), kIOHIDEventFieldDigitizerEventMask, 3);
+	}
+
+	eventCallback(target, refcon, service, eventNegator);
+
+	CFRelease(eventNegator);
 }
 
-- (id)currentEventFocusClientIDOnDisplay:(id)arg1{
-	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.springboardserver"];
-	NSDictionary *response = [messagingCenter sendMessageAndReceiveReplyName:@"frontmostApp" userInfo:nil];
+void handle_event (void* target, void* refcon, IOHIDServiceRef service, IOHIDEventRef event) {
+	if(IOHIDEventGetType(event) == kIOHIDEventTypeDigitizer){
+		CFArrayRef children = IOHIDEventGetChildren(event);
+		
+		int count = 0;
 
-	if(![response objectForKey:@"bundleID"]){
-		return %orig;
-	}else{
-		return [response objectForKey:@"bundleID"];
+		for(int i = 0; i < CFArrayGetCount(children); i++){
+			int value = IOHIDEventGetIntegerValue((IOHIDEventRef)CFArrayGetValueAtIndex(children, i), kIOHIDEventFieldDigitizerTouch);
+			if(value == 1)
+				count++;
+		}
+
+		if(count >= 4){
+			if(!OSGestureInProgress == true){
+				OSGestureInProgress = true;
+				[[[%c(BKWorkspaceServerManager) sharedInstance] currentWorkspace] cancelAllTouches];
+				resetTouches(target, refcon, service, event);
+				return;
+			}
+		}else if(count == 0){
+			OSGestureInProgress = false;
+		}
 	}
+	eventCallback(target, refcon, service, event);
+}
+
+MSHook(Boolean, IOHIDEventSystemOpen, IOHIDEventSystemRef system, IOHIDEventSystemCallback callback, void* target, void* refcon, void* unused){
+	eventCallback = callback;
+	return _IOHIDEventSystemOpen(system, handle_event, target, refcon, unused);
 }
 
 %end
-
-%end // %group Backboard
 //End (gesture fix)
 
 %group other
@@ -1227,22 +800,25 @@ static BOOL networkActivity;
 
 %hook UIApplication
 
-- (BOOL)_isClassic{
-	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.springboardserver"];
+- (id)init{
+	self = %orig;
 
-	rocketbootstrap_distributedmessagingcenter_apply(messagingCenter);
+	CPDistributedNotificationCenter* notificationCenter = [CPDistributedNotificationCenter centerNamed:notificationCenterID];
+	[notificationCenter startDeliveringNotificationsToMainThread];
+ 
+	NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+	[nc addObserver:self
+       	selector:@selector(notificationRecieved:)
+        name:@"cancelTouches"
+        object:notificationCenter
+    ];
 
-	NSArray *keys = [NSArray arrayWithObjects:@"bundleID", nil];
-	NSArray *objects = [NSArray arrayWithObjects:[[NSBundle mainBundle] bundleIdentifier], nil];
-	NSDictionary *dictionary = [NSDictionary dictionaryWithObjects:objects forKeys:keys];
+	return self;
+}
 
-	NSDictionary *response = [messagingCenter sendMessageAndReceiveReplyName:@"forceClassic" userInfo:dictionary];
-
-	if([[response objectForKey:@"forceClassic"] boolValue]){
-		return true;
-	}
-
-	return %orig;
+%new
+- (void)notificationRecieved:(NSNotification *)notification {
+		[UIApp _cancelAllTouches];
 }
 
 - (BOOL)isNetworkActivityIndicatorVisible{
@@ -1253,32 +829,15 @@ static BOOL networkActivity;
 	networkActivity = arg1;
 
 	UIStatusBarData data = *[UIStatusBarServer getStatusBarData];
-	data.networkActivity = arg1;
+	data.itemIsEnabled[22] = arg1;
 	[[UIApp statusBar] forceUpdateToData:&data animated:true];
-}
-
-%end
-
-%hook UIDevice
-
-- (UIUserInterfaceIdiom)userInterfaceIdiom{
-	CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.springboardserver"];
-
-	rocketbootstrap_distributedmessagingcenter_apply(messagingCenter);
-
-	NSArray *keys = [NSArray arrayWithObjects:@"bundleID", nil];
-	NSArray *objects = [NSArray arrayWithObjects:[[NSBundle mainBundle] bundleIdentifier], nil];
-	NSDictionary *dictionary = [NSDictionary dictionaryWithObjects:objects forKeys:keys];
-
-	NSDictionary *response = [messagingCenter sendMessageAndReceiveReplyName:@"forceClassic" userInfo:dictionary];
-	return [[response objectForKey:@"forceClassic"] boolValue] ? UIUserInterfaceIdiomPhone : %orig;
 }
 
 %end
 
 %hook UIStatusBar
 - (void)statusBarServer:(id)arg1 didReceiveStatusBarData:(UIStatusBarData *)arg2 withActions:(int)arg3{
-	arg2->networkActivity = networkActivity;
+	arg2->itemIsEnabled[22] = networkActivity;
 	%orig;
 }
 %end
@@ -1286,54 +845,20 @@ static BOOL networkActivity;
 %end
 
 
-static IOHIDEventSystemCallback eventCallback = NULL;
-
-static BOOL ctrlDown = false;
-
-void handle_event (void* target, void* refcon, IOHIDServiceRef service, IOHIDEventRef event) {
-	if(IOHIDEventGetType(event) == kIOHIDEventTypeKeyboard){
-
-		IOHIDEventRef localCopy = IOHIDEventCreateCopy(kCFAllocatorDefault, event);
-
-		int kbDown = IOHIDEventGetIntegerValue(localCopy, kIOHIDEventFieldKeyboardDown);
-		int usage = IOHIDEventGetIntegerValue(localCopy, kIOHIDEventFieldKeyboardUsage);
-
-		if(usage == CTRL_KEY){
-			ctrlDown = kbDown;
-		}else if((usage == ARROW_LEFT_KEY || usage == ARROW_RIGHT_KEY) && kbDown == 1 && ctrlDown == true){
-			CPDistributedMessagingCenter *messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.springboardserver"];
-			[messagingCenter sendMessageName:@"shortcut" userInfo:@{@"key" : @(usage)}];
-		}
-	}
-
-	eventCallback(target, refcon, service, event);
-}
-
-MSHook(Boolean, IOHIDEventSystemOpen, IOHIDEventSystemRef system, IOHIDEventSystemCallback callback, void* target, void* refcon, void* unused){
-	eventCallback = callback;
-	return _IOHIDEventSystemOpen(system, handle_event, target, refcon, unused);
-}
-
 __attribute__((constructor))
 static void initialize() {
-
-	if(![prefs ENABLED])
-		return;
-
 	if([[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"com.apple.backboardd"]){
 		%init(Backboard);
+		MSHookFunction(&IOHIDEventSystemOpen, MSHake(IOHIDEventSystemOpen));
 
 		center = [CPDistributedNotificationCenter centerNamed:notificationCenterID];
-
   		[center runServer];
   		[center retain];
-
-  		MSHookFunction(&IOHIDEventSystemOpen, MSHake(IOHIDEventSystemOpen));
 	}else if([[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"com.apple.springboard"]){
 		%init(SpringBoard);
 		MSHookFunction(&SecTaskCopyValueForEntitlement, &$SecTaskCopyValueForEntitlement, &_SecTaskCopyValueForEntitlement);
 	}else{
 		%init(other);
 	}
-
+	
 }

@@ -1,18 +1,18 @@
 #import "OSDesktopPane.h"
 #import "missioncontrol/OSMCWindowLayoutManager.h"
-#import "OSPreferences.h"
 
-#define snapMargin [prefs SNAP_MARGIN]
+
 
 @implementation OSDesktopPane
 @synthesize wallpaperView = _wallpaperView;
+@synthesize gridView = _gridView;
 @synthesize statusBar = _statusBar;
 @synthesize activeWindow = _activeWindow;
 @synthesize windows = _windows;
 
 
--(id)init{
 
+-(id)init{
 	if(![super initWithName:@"Desktop" thumbnail:nil]){
 		return nil;
 	}
@@ -20,13 +20,14 @@
 	self.backgroundColor = [UIColor clearColor];
 	self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
-	self.wallpaperController = [[objc_getClass("SBWallpaperController") alloc] initWithOrientation:[UIApp statusBarOrientation] variant:0];
-	self.wallpaperView = [self.wallpaperController _wallpaperViewForVariant:0];
+	self.wallpaperView = [[objc_getClass("SBWallpaperView") alloc] initWithOrientation:[[UIApplication sharedApplication] statusBarOrientation] variant:1];
 	self.wallpaperView.clipsToBounds = true;
-	self.wallpaperView.frame = self.bounds;
-
+	[self.wallpaperView setGradientAlpha:0.0];
 	[self addSubview:self.wallpaperView];
-	[self.wallpaperController release];
+
+	self.gridView = [[OSFileGridView alloc] initWithDirectory:@"/var/mobile/Desktop" frame:[[UIScreen mainScreen] applicationFrame]];
+	[self addSubview:self.gridView];
+
 
 	CGRect statusBarFrame = CGRectZero;
 	statusBarFrame.size.width = self.bounds.size.width;
@@ -36,30 +37,22 @@
 	self.statusBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[self.statusBar requestStyle:1];
 	[self addSubview:self.statusBar];
-
+	
 	self.windows = [[NSMutableArray alloc] init];
-
-	[self.statusBar release];
-	[self.windows release];
-
-	self.showingRightSnapIndicator = false;
-
-	self.snapIndicator = [[UIView alloc] init];
-	self.snapIndicator.backgroundColor = [UIColor grayColor];
-	self.snapIndicator.alpha = 0.5;
-	self.snapIndicator.layer.borderColor = [[UIColor whiteColor] CGColor];
-	self.snapIndicator.layer.borderWidth = 1;
-	self.snapIndicator.hidden = true;
-	[self addSubview:self.snapIndicator];
-	[self.snapIndicator release];
-
-
 
 	return self;
 }
 
+- (void)addSubview:(UIView*)arg1{
+	[super addSubview:arg1];
+	if([arg1 isKindOfClass:[OSWindow class]]){
+		if(![self.windows containsObject:arg1])
+			[self.windows addObject:arg1];
+	}
+}
+
 - (BOOL)showsDock{
-	return [[OSViewController sharedInstance] desktopShowsDock];
+	return true;
 }
 
 - (OSWindow*)activeWindow{
@@ -80,176 +73,17 @@
 	}else if([gesture state] == UIGestureRecognizerStateChanged){
 		CGRect frame = window.frame;
 		frame.origin = CGPointSub([gesture locationInView:self], [window grabPoint]);
-
-		/* Bounds checking */
 		if(frame.origin.y < self.statusBar.bounds.size.height)
 			frame.origin.y = self.statusBar.bounds.size.height;
-		if(frame.origin.x + (frame.size.width / 2) < 0)
-			frame.origin.x = -(frame.size.width / 2);
-		if(frame.origin.x + (frame.size.width / 2) > self.bounds.size.width)
-			frame.origin.x = self.bounds.size.width - (frame.size.width / 2);
-		if(frame.origin.y + window.windowBar.frame.size.height > self.bounds.size.height)
-			frame.origin.y = self.bounds.size.height - window.windowBar.frame.size.height;
-
 		window.frame = frame;
-
-		if(![window isKindOfClass:[OSAppWindow class]])
-			return;
-
-		if([gesture locationInView:self].x > self.bounds.size.width - snapMargin){ //Right side of screen
-			if(UIInterfaceOrientationIsLandscape([UIApp statusBarOrientation])){
-				if(!UIInterfaceOrientationIsPortrait([[(OSAppWindow*)window application] statusBarOrientation])){
-					[[(OSAppWindow*)window application] rotateToInterfaceOrientation:UIInterfaceOrientationPortrait];
-					return;
-				}
-				if(!self.showingRightSnapIndicator){
-					[self insertSubview:self.snapIndicator belowSubview:window];
-					[self setRightSnapIndicatorVisible:true animated:true];
-				}
-			}
-		}else if([gesture locationInView:self].x < snapMargin){
-			if(UIInterfaceOrientationIsLandscape([UIApp statusBarOrientation])){
-				if(!UIInterfaceOrientationIsPortrait([[(OSAppWindow*)window application] statusBarOrientation])){
-					[[(OSAppWindow*)window application] rotateToInterfaceOrientation:UIInterfaceOrientationPortrait];
-					return;
-				}
-				if(!self.showingLeftSnapIndicator){
-					[self insertSubview:self.snapIndicator belowSubview:window];
-					[self setLeftSnapIndicatorVisible:true animated:true];
-				}
-			}
-		}else{
-			if(self.showingRightSnapIndicator)
-				[self setRightSnapIndicatorVisible:false animated:true];
-			else if(self.showingLeftSnapIndicator)
-				[self setLeftSnapIndicatorVisible:false animated:true];
-		}
-	}else if([gesture state] == UIGestureRecognizerStateEnded){
-		if(![window isKindOfClass:[OSAppWindow class]])
-			return;
-
-		if(self.showingRightSnapIndicator){
-			OSAppWindow *appWindow = (OSAppWindow*)window;
-
-			[UIView animateWithDuration:0.25
-				delay:0.0
-				options:UIViewAnimationOptionCurveEaseOut
-				animations:^{
-					appWindow.frame = self.snapIndicator.frame;
-				}
-				completion:nil
-			];
-
-			[self setRightSnapIndicatorVisible:false animated:true];
-		}else if(self.showingLeftSnapIndicator){
-			OSAppWindow *appWindow = (OSAppWindow*)window;
-
-			[UIView animateWithDuration:0.25
-				delay:0.0
-				options:UIViewAnimationOptionCurveEaseOut
-				animations:^{
-					appWindow.frame = self.snapIndicator.frame;
-				}
-				completion:nil
-			];
-
-			[self setLeftSnapIndicatorVisible:false animated:true];
-		}
 	}
-}
-
-- (void)setRightSnapIndicatorVisible:(BOOL)visible animated:(BOOL)animated{
-
-	self.showingRightSnapIndicator = visible;
-
-	if(visible){
-		self.snapIndicator.hidden = false;
-		self.snapIndicator.frame = CGRectMake(self.bounds.size.width, self.bounds.size.height / 2, 0, 0);
-
-		void (^snapToFrame)(void) = ^{
-			self.snapIndicator.frame = CGRectMake(self.bounds.size.width / 2, self.statusBar.frame.size.height, self.bounds.size.width / 2, self.bounds.size.height - self.statusBar.frame.size.height);
-		};
-
-		if(animated){
-			[UIView animateWithDuration:0.25
-				delay:0.0
-				options:UIViewAnimationOptionCurveEaseOut
-				animations:snapToFrame
-				completion:nil
-			];
-		}else{
-			snapToFrame();
-		}
-	}else{
-
-		if(animated){
-			[UIView animateWithDuration:0.25
-				delay:0.0
-				options:UIViewAnimationOptionCurveEaseOut
-				animations:^{
-					self.snapIndicator.alpha = 0;
-				}
-				completion:^(BOOL finished){
-					self.snapIndicator.alpha = 0.5;
-					self.snapIndicator.hidden = true;
-				}];
-		}else{
-			self.snapIndicator.hidden = true;
-		}
-	}
-
-
-}
-
-- (void)setLeftSnapIndicatorVisible:(BOOL)visible animated:(BOOL)animated{
-
-
-	self.showingLeftSnapIndicator = visible;
-
-	if(visible){
-		self.snapIndicator.hidden = false;
-		self.snapIndicator.frame = CGRectMake(0, self.bounds.size.height / 2, 0, 0);
-
-		void (^snapToFrame)(void) = ^{
-			self.snapIndicator.frame = CGRectMake(0, self.statusBar.frame.size.height, self.bounds.size.width / 2, self.bounds.size.height - self.statusBar.frame.size.height);
-		};
-
-		if(animated){
-			[UIView animateWithDuration:0.25
-				delay:0.0
-				options:UIViewAnimationOptionCurveEaseOut
-				animations:snapToFrame
-				completion:nil
-			];
-		}else{
-			snapToFrame();
-		}
-	}else{
-
-		if(animated){
-			[UIView animateWithDuration:0.25
-				delay:0.0
-				options:UIViewAnimationOptionCurveEaseOut
-				animations:^{
-					self.snapIndicator.alpha = 0;
-				}
-				completion:^(BOOL finished){
-					self.snapIndicator.alpha = 0.5;
-					self.snapIndicator.hidden = true;
-				}];
-		}else{
-			self.snapIndicator.hidden = true;
-		}
-	}
-
-
 }
 
 - (void)window:(OSWindow*)window didRecieveResizePanGesture:(UIPanGestureRecognizer*)gesture{
 	if([[OSViewController sharedInstance] missionControlIsActive]){
 		return;
 	}
-
+	
 	if([gesture state] == UIGestureRecognizerStateBegan){
 
 		window.resizeAnchor = CGPointMake(window.frame.origin.x, window.frame.origin.y + window.frame.size.height);
@@ -268,8 +102,6 @@
 }
 
 - (void)missionControlWillActivate{
-
-
 	for(OSWindow *window in self.subviews){
 		if(![window isKindOfClass:[OSWindow class]])
 			continue;
@@ -281,30 +113,22 @@
 
 		[[OSSlider sharedInstance] addSubview:window];
 	}
-
-
 }
 
 - (void)missionControlWillDeactivate{
-
-
 	for(OSWindow *window in self.windows){
 		if(![window isKindOfClass:[OSWindow class]])
 			continue;
-
+		
 		window.transform = CGAffineTransformScale(CGAffineTransformIdentity, 1, 1);
-
+		
 		CGRect frame = window.frame;
 		frame.origin = [self convertPoint:window.originInDesktop toView:[self superview]];
 		[window setFrame:frame];
 	}
-
-
 }
 
 - (void)missionControlDidDeactivate{
-
-
 	for(OSWindow *window in self.windows){
 		if(![window isKindOfClass:[OSWindow class]])
 			continue;
@@ -316,29 +140,17 @@
 		[self addSubview:window];
 		window.windowBar.userInteractionEnabled = true;
 	}
-
-
 }
 
 - (void)paneIndexWillChange{
-
-
 	for(OSWindow *window in self.windows){
 		if(![window isKindOfClass:[OSWindow class]])
 			continue;
 		window.desktopPaneOffset = CGPointSub(window.frame.origin, self.frame.origin);
 	}
-
-
-}
-
-- (void)layoutSubviews{
-	self.wallpaperView.frame = self.bounds;
 }
 
 - (void)paneIndexDidChange{
-
-
 	[self setName:[NSString stringWithFormat:@"Desktop %i", [self desktopPaneIndex]]];
 
 	for(OSWindow *window in self.windows){
@@ -353,11 +165,9 @@
 
 		[window setFrame:frame];
 	}
-
-
 }
 
-- (int)desktopPaneIndex{
+- (int) desktopPaneIndex{
 	int count = 0;
 	for(OSDesktopPane *pane in [[OSPaneModel sharedInstance] panes]){
 		if(![pane isKindOfClass:[OSDesktopPane class]])
@@ -370,10 +180,11 @@
 }
 
 -(void)dealloc{
-	[self.wallpaperController release];
+	[self.statusBar release];
+	[self.wallpaperView release];
+	[self.gridView release];
 	[self.statusBar release];
 	[self.windows release];
-	[self.snapIndicator release];
 
 	[super dealloc];
 }

@@ -27,10 +27,8 @@
 	float _scale;
 	float _maxScale;
 	UIBarButtonItem *_expandButton;
-	NSString *_title;
 }
 
-@property (retain) NSString *title;
 @property (nonatomic, retain) UIToolbar *windowBar;
 @property (nonatomic, assign) id<OSWindowDelegate> delegate; 
 @property (nonatomic, readwrite) CGPoint resizeAnchor;
@@ -40,14 +38,12 @@
 @property (nonatomic, readwrite) CGPoint originInDesktop;
 @property (nonatomic, readwrite) CGPoint desktopPaneOffset;
 @property (nonatomic, retain) UIBarButtonItem *expandButton;
-@property (nonatomic, retain) UIBarButtonItem *closeButton;
 @property (nonatomic, readwrite) float maxScale;
 
 - (id)initWithFrame:(CGRect)arg1 title:(NSString*)title;
 - (void)stopButtonPressed;
 - (CGRect) CGRectFromCGPoints:(CGPoint)p1 p2:(CGPoint)p2;
 - (void)switchToDesktopPane:(id)pane;
-- (BOOL)showsExpandButton;
 
 
 @end

@@ -1,7 +1,7 @@
 #import "OSPaneThumbnail.h"
 #import "OSThumbnailPlaceholder.h"
-#import "OSAppMirrorView.h"
-#import "OSThumbnailView.h"
+
+
 
 
 @implementation OSPaneThumbnail
@@ -20,8 +20,6 @@
 
 
 - (id)initWithPane:(OSPane*)pane{
-
-
 	CGRect frame = [[UIScreen mainScreen] bounds];
 
 	if(![[OSThumbnailView sharedInstance] isPortrait]){
@@ -37,10 +35,6 @@
 
 	self.userInteractionEnabled = true;
 
-	self.windowContainer = [[UIView alloc] initWithFrame:self.frame];
-	self.windowContainer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-	self.windowContainer.clipsToBounds = true;
-	[self addSubview:self.windowContainer];
 
 	self.imageView = [[UIImageView alloc] initWithFrame:self.frame];
 	self.imageView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -51,26 +45,18 @@
 	self.imageView.layer.shadowPath = [UIBezierPath bezierPathWithRect:self.imageView.bounds].CGPath;
 	[self addSubview:self.imageView];
 
+
 	self.pane = pane;
+	self.imageView.image = [[[[OSThumbnailView sharedInstance] addDesktopButton] wallpaper] image];
+	[self updateImageAnimated:true];
+
 
 	if([self.pane isKindOfClass:[OSAppPane class]]){
-		//Initialize remote view
-		self.mirrorView = [[OSAppMirrorView alloc] initWithApplication:[(OSAppPane*)pane application]];
-		self.mirrorView.frame = self.bounds;
-		self.mirrorView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-
-		[self addSubview:self.mirrorView];
-
-
-		//Initialize icon
 		self.icon = [[UIImageView alloc] init];
-
-		SBApplicationIcon *sbAppIcon = [[objc_getClass("SBApplicationIcon") alloc] initWithApplication:[(OSAppPane*)self.pane application]];
-
-		UIImage *appIcon = [sbAppIcon generateIconImage:2];
-		self.icon.image = appIcon;
-
-		[sbAppIcon release];
+		
+		UIImage *icon = [[[objc_getClass("SBApplicationIcon") alloc] initWithApplication:[(OSAppPane*)self.pane application]] generateIconImage:2];
+		self.icon.image = icon;
+		[icon release];
 
 		float size = [[OSThumbnailView sharedInstance] isPortrait] ? self.frame.size.width : self.frame.size.height;
 		self.icon.frame = CGRectMake(0, 0, size / 2, size / 2);
@@ -80,9 +66,6 @@
 		self.icon.layer.shadowOpacity = 0.5;
 		self.icon.layer.shouldRasterize = true;
 		[self addSubview:self.icon];
-		[self.icon release];
-	}else if([self.pane isKindOfClass:[OSDesktopPane class]]){
-		self.imageView.image = [[[[OSThumbnailView sharedInstance] addDesktopButton] wallpaper] image];
 	}
 
 
@@ -102,7 +85,7 @@
 	[self addSubview:self.label];
 
 
-	frame = self.frame;
+	frame = self.imageView.frame;
 	frame.size.width += 2;
 	frame.size.height += 2;
 	frame.origin.x = -1;
@@ -138,36 +121,11 @@
 	self.shadowOverlayView.hidden = true;
 	[self addSubview:self.shadowOverlayView];
 
-	[self bringSubviewToFront:self.windowContainer];
-
-	[self.imageView release];
-	[self.label release];
-	[self.selectionView release];
-	[self.placeholder release];
-	[self.shadowOverlayView release];
-	[self.windowContainer release];
-
-	UITapGestureRecognizer *tapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
-	[self addGestureRecognizer:tapGesture];
-	[tapGesture release];
-
-
-
 	return self;
-}
-
-- (void)handleTap:(UITapGestureRecognizer*)gesture{
-
-
-	if([gesture state] == UIGestureRecognizerStateRecognized)
-		[[self delegate] paneThumbnailTapped:self];
-
 
 }
 
 - (void)setCloseboxVisible:(BOOL)visible animated:(BOOL)animated{
-
-
 	if(animated){
 
 		if(visible){
@@ -198,79 +156,19 @@
 			self.closeboxVisible = false;
 		}
 	}
-
-
-}
-
-- (void)removeWindowPreviews{
-	for(OSAppMirrorView *mirrorView in self.windowContainer.subviews){
-		if(![mirrorView isKindOfClass:[OSAppMirrorView class]])
-			continue;
-		[mirrorView removeRemoteViews];
-		[mirrorView removeFromSuperview];
-	}
-}
-
-- (CGRect)previewRectForWindow:(OSWindow*)window{
-	if(![self.pane isKindOfClass:[OSDesktopPane class]])
-		return CGRectNull;
-
-	CGRect frame = window.bounds;
-	frame.origin = window.originInDesktop;
-	frame.origin.y += window.windowBar.bounds.size.height;
-	frame.size.height -= window.windowBar.bounds.size.height;
-
-	frame = CGRectApplyAffineTransform(frame, CGAffineTransformMakeScale(0.15, 0.15));
-
-	return frame;
-}
-
-- (void)updateWindowPreviews{
-	if(![self.pane isKindOfClass:[OSDesktopPane class]])
-		return;
-	OSDesktopPane *desktopPane = (OSDesktopPane*)self.pane;
-
-	[self removeWindowPreviews];
-
-	for(OSAppWindow *window in desktopPane.windows){
-		if(![window isKindOfClass:[OSAppWindow class]])
-			continue;
-
-		OSAppMirrorView *mirrorView = [[OSAppMirrorView alloc] initWithApplication:window.application];
-
-		CGRect frame = window.bounds;
-		frame.origin = window.originInDesktop;
-		frame = CGRectApplyAffineTransform(frame, CGAffineTransformMakeScale(0.15, 0.15));
-
-		mirrorView.frame = frame;
-
-		[mirrorView addRemoteViews];
-		[self.windowContainer addSubview:mirrorView];
-		[mirrorView release];
-	}
-}
-
-- (void)prepareForDisplay{
-	[self updateWindowPreviews];
-	[self.mirrorView addRemoteViews];
-}
-
-- (void)didHide{
-	[self removeWindowPreviews];
-	[self.mirrorView removeRemoteViews];
 }
 
 - (void)dealloc{
-
 	[self.label release];
 	[self.imageView release];
 	[self.selectionView release];
 	[self.placeholder release];
 	[self.closebox release];
 	[self.shadowOverlayView release];
-	[self.icon release];
-	[self.mirrorView release];
-	[self.windowContainer release];
+
+	if(self.icon)
+		[self.icon release];
+
 
 	[super dealloc];
 }
@@ -303,18 +201,12 @@
 	self.label.center = labelCenter;
 
 
-	CGRect frame = self.bounds;
+	CGRect frame = self.imageView.frame;
 	frame.size.width += 2;
 	frame.size.height += 2;
 	frame.origin.x = -1;
 	frame.origin.y = -1;
 	self.selectionView.frame = frame;
-
-	[self.mirrorView layoutSubviews];
-
-	for(OSAppMirrorView *mirrorView in self.windowContainer.subviews){
-		[mirrorView layoutSubviews];
-	}
 }
 
 - (void)updateSize{
@@ -333,8 +225,91 @@
 	self.imageView.layer.shadowPath = [UIBezierPath bezierPathWithRect:self.imageView.bounds].CGPath;
 }
 
+- (void)updateImage{
+	[self updateImageAnimated:true];
+}
+
+- (void)updateImageAnimated:(BOOL)animated{
+	dispatch_async(dispatch_get_global_queue( DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+
+		UIImage *image = nil;
+
+		if([self.pane isKindOfClass:[OSAppPane class]]){
+			UIView *zoomView = [[objc_getClass("SBUIController") sharedInstance] systemGestureSnapshotWithIOSurfaceSnapshotOfApp:[(OSAppPane*)self.pane application] includeStatusBar:true];
+			
+			CGRect frame = zoomView.bounds;
+			int appViewDegrees;
+
+			switch([UIApp statusBarOrientation]){
+				case UIInterfaceOrientationPortrait:
+					appViewDegrees = 0;
+					break;
+				case UIInterfaceOrientationPortraitUpsideDown:
+					appViewDegrees = 180;
+					break;
+				case UIInterfaceOrientationLandscapeLeft:
+					appViewDegrees = 90;
+					break;
+				case UIInterfaceOrientationLandscapeRight:
+					appViewDegrees = 270;
+					break;
+			}
+
+			UIGraphicsBeginImageContextWithOptions(frame.size, zoomView.opaque, [UIScreen mainScreen].scale);
+    		[zoomView.layer renderInContext:UIGraphicsGetCurrentContext()];
+  			image = [UIGraphicsGetImageFromCurrentImageContext() imageRotatedByDegrees:appViewDegrees];
+
+		}else if([self.pane isKindOfClass:[OSDesktopPane class]]){
+
+			UIGraphicsBeginImageContextWithOptions(self.bounds.size, self.pane.opaque, 4);
+			CGContextConcatCTM(UIGraphicsGetCurrentContext(), CGAffineTransformMakeScale(0.15, 0.15));
+    		[self.pane.layer renderInContext:UIGraphicsGetCurrentContext()];
+    		
+    		for(OSWindow *window in [(OSDesktopPane*)self.pane windows]){
+    			CGContextTranslateCTM(UIGraphicsGetCurrentContext(), window.originInDesktop.x, window.originInDesktop.y);
+    			[window.layer renderInContext:UIGraphicsGetCurrentContext()];
+    		}
+    		
+    		image = UIGraphicsGetImageFromCurrentImageContext();
+    	}
+
+    	UIGraphicsEndImageContext();
+    	
+    	dispatch_async(dispatch_get_main_queue(), ^{
+    		if(animated)
+    			[self animateToImage:image];
+    		else
+    			[self.imageView setImage:image];
+    	});
+	});
+}
+
+- (void)animateToImage:(UIImage*)image{
+	UIImageView *newImageView = [[UIImageView alloc] initWithFrame:self.imageView.frame];
+	newImageView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+	newImageView.alpha = 0;
+	newImageView.image = image;
+
+	[self addSubview:newImageView];
+	[self sendSubviewToBack:newImageView];
+	[self sendSubviewToBack:self.imageView];
+	[self sendSubviewToBack:self.selectionView];
+
+	[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
+		newImageView.alpha = 1;
+	}completion:^(BOOL finished){
+		[self.imageView removeFromSuperview];
+		self.imageView = newImageView;
+
+		self.imageView.layer.shadowOffset = CGSizeMake(0, 0);
+		self.imageView.layer.shadowRadius = 5;
+		self.imageView.layer.shadowOpacity = 0.5;
+		self.imageView.layer.shadowPath = [UIBezierPath bezierPathWithRect:newImageView.bounds].CGPath;
+	}];
+}
+
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event{
-    if(CGRectContainsPoint(self.closebox.frame, point) && self.closeboxVisible){
+    if(CGRectContainsPoint(self.closebox.frame, point)){
 		return self.closebox;
 	}else{
 		return [super hitTest:point withEvent:event];

@@ -1,8 +1,8 @@
-#import "OSViewController.h"
 #import "missioncontrol/OSPaneThumbnail.h"
-#import "tutorial/OSTutorialController.h"
+#import "OSViewController.h"
 
-#define LP_VARIANCE 0.1
+
+
 
 @implementation OSViewController
 @synthesize slider = _slider;
@@ -13,6 +13,8 @@
 @synthesize missionControlActive = _missionControlActive;
 @synthesize missionControlAnimating = _missionControlAnimating;
 @synthesize switcherBackgroundView = _switcherBackgroundView;
+@synthesize pinchInGesture = _pinchInGesture;
+@synthesize pinchOutGesture = _pinchOutGesture;
 @synthesize tempView = _tempView;
 
 
@@ -32,56 +34,20 @@
     if(![super init])
         return nil;
 
-    void *activator = dlopen("/usr/lib/libactivator.dylib", RTLD_LAZY);
+    self.pinchInGesture = [[OSPinchGestureRecognizer alloc] initWithTarget:self action:@selector(handlePinchGesture:)];
+    self.pinchInGesture.minimumNumberOfTouches = 5;
+    self.pinchInGesture.type = OSPinchGestureRecognizerTypeInwards;
 
-    if(!objc_getClass("LAActivator") || activator == NULL){
-        return self;
-    }
 
-    Class LAActivator = objc_getClass("LAActivator");
-
-    [[LAActivator sharedInstance] registerListener:self forName:@"com.eswick.osexperience.switchright"];
-    [[LAActivator sharedInstance] registerListener:self forName:@"com.eswick.osexperience.switchleft"];
-    [[LAActivator sharedInstance] registerListener:self forName:@"com.eswick.osexperience.togglelaunchpad"];
-    [[LAActivator sharedInstance] registerListener:self forName:@"com.eswick.osexperience.closeapp"];
-    [[LAActivator sharedInstance] registerListener:self forName:@"com.eswick.osexperience.minimizeapp"];
+    self.pinchOutGesture = [[OSPinchGestureRecognizer alloc] initWithTarget:self action:@selector(handlePinchGesture:)];
+    self.pinchOutGesture.minimumNumberOfTouches = 5;
+    self.pinchOutGesture.type = OSPinchGestureRecognizerTypeOutwards;
 
     return self;
 }
 
-- (void)activator:(LAActivator *)activator receiveEvent:(LAEvent *)event forListenerName:(NSString *)listenerName{
-
-    if([listenerName isEqualToString:@"com.eswick.osexperience.switchright"]){
-        if([[OSSlider sharedInstance] currentPageIndex] < [[OSPaneModel sharedInstance] count] - 1){
-            [[OSSlider sharedInstance] scrollToPane:[[OSPaneModel sharedInstance] paneAtIndex:[[OSSlider sharedInstance] currentPageIndex] + 1] animated:true];
-        }
-
-    }else if([listenerName isEqualToString:@"com.eswick.osexperience.switchleft"]){
-        if([[OSSlider sharedInstance] currentPageIndex] > 0){
-            [[OSSlider sharedInstance] scrollToPane:[[OSPaneModel sharedInstance] paneAtIndex:[[OSSlider sharedInstance] currentPageIndex] - 1] animated:true];
-        }
-    }else if([listenerName isEqualToString:@"com.eswick.osexperience.togglelaunchpad"]){
-        [self setLaunchpadActive:!self.launchpadIsActive animated:true];
-    }else if([listenerName isEqualToString:@"com.eswick.osexperience.closeapp"]){
-        if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSAppPane class]]){
-            [[(OSAppPane*)[[OSSlider sharedInstance] currentPane] application] suspend];
-        }
-    }else if([listenerName isEqualToString:@"com.eswick.osexperience.minimizeapp"]){
-        if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSAppPane class]]){
-            [(OSAppPane*)[[OSSlider sharedInstance] currentPane] contractButtonPressed];
-        }
-    }
-}
-
-- (void)activator:(LAActivator *)activator abortEvent:(LAEvent *)event{
-
-}
-
 
 - (void)setDockPercentage:(float)percentage{
-
-    if(percentage < 0)
-        return;
 
     if((self.launchpadIsActive && !self.launchpadIsAnimating) || (self.missionControlIsActive && !self.missionControlIsAnimating))
         return;
@@ -92,80 +58,20 @@
         isPortrait = true;
     }
 
+
     CGRect dockFrame = self.dock.frame;
+
     float dockShownY = (isPortrait ? self.view.frame.size.height : self.view.frame.size.width) - dockFrame.size.height;
+
     dockFrame.origin.y = dockShownY + (percentage * dockFrame.size.height);
 
     [self.dock setFrame:dockFrame];
-
-}
-
-- (void)handleUpGesture{
-
-
-    if([[OSTutorialController sharedInstance] inProgress]){
-        [[OSTutorialController sharedInstance] handleUpGesture];
-        return;
-    }
-
-    if([[OSViewController sharedInstance] launchpadIsAnimating] || [[OSViewController sharedInstance] launchpadIsActive])
-        return;
-
-    if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSAppPane class]]){
-        if([(OSAppPane*)[[OSSlider sharedInstance] currentPane] windowBarIsOpen]){
-            [(OSAppPane*)[[OSSlider sharedInstance] currentPane] setWindowBarHidden];
-            return;
-        }
-    }else if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSDesktopPane class]]){
-        if(!self.desktopShowsDock){
-            self.desktopShowsDock = true;
-            [UIView animateWithDuration:0.25 delay:0.0 options: UIViewAnimationOptionCurveEaseInOut animations:^{
-                [[OSSlider sharedInstance] updateDockPosition];
-            }completion:nil];
-            return;
-        }
-    }
-
-    if(![self missionControlIsActive]){
-        [self setMissionControlActive:true animated:true];
-        return;
-    }
-
-
-}
-
-- (void)handleDownGesture{
-
-
-    if([[OSTutorialController sharedInstance] inProgress]){
-        [[OSTutorialController sharedInstance] handleDownGesture];
-        return;
-    }
-
-    if([[OSViewController sharedInstance] launchpadIsAnimating] || [[OSViewController sharedInstance] launchpadIsActive])
-        return;
-
-    if([self missionControlIsActive]){
-        [self setMissionControlActive:false animated:true];
-        return;
-    }else if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSAppPane class]]){
-        [(OSAppPane*)[[OSSlider sharedInstance] currentPane] setWindowBarVisible];
-    }else if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSDesktopPane class]]){
-        self.desktopShowsDock = false;
-        [UIView animateWithDuration:0.25 delay:0.0 options: UIViewAnimationOptionCurveEaseInOut animations:^{
-            [[OSSlider sharedInstance] updateDockPosition];
-        }completion:nil];
-    }
-
-
 }
 
 
 /*----- Mission Control -------*/
 
 - (void)setMissionControlActive:(BOOL)active{
-
-
     _missionControlActive = active;
 
     CPDistributedMessagingCenter *messagingCenter;
@@ -176,26 +82,25 @@
     }else{
         [messagingCenter sendMessageName:@"setMissionControlDeactivated" userInfo:nil];
     }
-
-
 }
 
 - (void)setMissionControlActive:(BOOL)active animated:(BOOL)animated{
 
-
-    if(self.missionControlIsActive == active)
-        return;
-
     if(active){
 
+        //self.tempView.frame = [self missionControlWindowConstraints]; //(Visualize missionControlWindowConstraints)
+
+        for(OSPaneThumbnail *thumbnail in [[[OSThumbnailView sharedInstance] wrapperView] subviews]){
+            [thumbnail updateImage];
+        }
         [[UIApplication sharedApplication] setStatusBarHidden:true withAnimation:true];
 
         self.switcherBackgroundView.hidden = false;
-        [[OSSlider sharedInstance] setBackgroundColor:[UIColor clearColor]];
+        
 
         [[OSThumbnailView sharedInstance] setHidden:false];
 
-        [[OSSlider sharedInstance] addGestureRecognizer:[[OSSlider sharedInstance] panGestureRecognizer]];
+        [[[OSSlider sharedInstance] panGestureRecognizer] setMinimumNumberOfTouches:1];
 
         if(animated){
 
@@ -214,10 +119,6 @@
 
             for(OSPane *pane in [[OSPaneModel sharedInstance] panes]){
                 [pane missionControlWillActivate];
-            }
-
-            for(OSPaneThumbnail *thumbnail in [[[OSThumbnailView sharedInstance] wrapperView] subviews]){
-                [thumbnail prepareForDisplay];
             }
 
             [UIView animateWithDuration:0.25 delay:0.0 options: UIViewAnimationOptionCurveEaseInOut animations:^{
@@ -253,10 +154,6 @@
                 [pane missionControlWillActivate];
             }
 
-            for(OSPaneThumbnail *thumbnail in [[[OSThumbnailView sharedInstance] wrapperView] subviews]){
-                [thumbnail prepareForDisplay];
-            }
-
             [self setDockPercentage:0.0];
 
             for(OSPane *pane in [[OSPaneModel sharedInstance] panes]){
@@ -270,7 +167,7 @@
         }
     }else{
         [self.view insertSubview:[OSThumbnailView sharedInstance] belowSubview:self.slider];
-        [[OSSlider sharedInstance] removeGestureRecognizer:[[OSSlider sharedInstance] panGestureRecognizer]];
+        [[[OSSlider sharedInstance] panGestureRecognizer] setMinimumNumberOfTouches:4];
 
         if(animated){
 
@@ -301,12 +198,6 @@
                     [desktopPane missionControlDidDeactivate];
                 }
                 self.switcherBackgroundView.hidden = true;
-                [[OSSlider sharedInstance] setBackgroundColor:[UIColor blackColor]];
-
-                for(OSPaneThumbnail *thumbnail in [[[OSThumbnailView sharedInstance] wrapperView] subviews]){
-                    [thumbnail didHide];
-                }
-
                 [[OSThumbnailView sharedInstance] setHidden:true];
                 self.missionControlAnimating = false;
             }];
@@ -338,16 +229,11 @@
             }
 
             self.switcherBackgroundView.hidden = true;
-            [[OSSlider sharedInstance] setBackgroundColor:[UIColor blackColor]];
-
-            for(OSPaneThumbnail *thumbnail in [[[OSThumbnailView sharedInstance] wrapperView] subviews]){
-                [thumbnail didHide];
-            }
             [[OSThumbnailView sharedInstance] setHidden:true];
         }
 
-    }
 
+    }
 
 }
 
@@ -383,8 +269,6 @@
 
 
 -(void)loadView{
-
-
 	self.view = [[UIView alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
 
     self.switcherBackgroundView = [[OSSwitcherBackgroundView alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
@@ -403,13 +287,31 @@
     [desktopPane release];
 
 
+
+    [self.view addGestureRecognizer:self.pinchInGesture];
+    [self.view addGestureRecognizer:self.pinchOutGesture];
+
+
 	self.iconContentView = [[OSIconContentView alloc] init];
 	self.iconContentView.alpha = 0.0f;
+
+
+    UIView *stockWallpaperView = [[[objc_getClass("SBUIController") sharedInstance] wallpaperView] superview];
+    stockWallpaperView.hidden = true;
+    stockWallpaperView.alpha = 0.0f;
+    [self.iconContentView addSubview:stockWallpaperView];
+
 
 	[self.view addSubview:self.iconContentView];
 	self.launchpadActive = false;
 
-    [self setLaunchpadVisiblePercentage:0.0];
+
+	self.dock = [[objc_getClass("SBIconController") sharedInstance] dock];
+	CGRect dockFrame = self.dock.frame;
+	dockFrame.origin.y = [[UIScreen mainScreen] bounds].size.height - dockFrame.size.height;
+	[self.dock setFrame:dockFrame];
+	[self.view addSubview:self.dock];
+
 
     self.tempView = [[UIView alloc] init];
     self.tempView.backgroundColor = [UIColor greenColor];
@@ -420,14 +322,22 @@
     self.missionControlAnimating = false;
     self.missionControlActive = false;
 
-    [self.view release];
-    [self.switcherBackgroundView release];
-    [self.iconContentView release];
+}
 
-    self.desktopShowsDock = true;
+-(void)handlePinchGesture:(OSPinchGestureRecognizer*)gesture{
 
+    if(gesture.state == UIGestureRecognizerStateRecognized){
+        if(gesture.type == OSPinchGestureRecognizerTypeInwards){
+            if(!self.launchpadIsActive)
+                [self setLaunchpadActive:true animated:true];
+        }else if(gesture.type == OSPinchGestureRecognizerTypeOutwards){
+            if(self.launchpadIsActive)
+                [self setLaunchpadActive:false animated:true];
+        }
+    }
 
 }
+
 
 - (void)menuButtonPressed{
 
@@ -439,11 +349,11 @@
 
 }
 
-- (void)animateIconLaunch:(SBIconView*)iconView{
 
+-(void)animateIconLaunch:(SBIconView*)iconView{
 
 	UIImageView *launchZoomView = [[UIImageView alloc] init];
-	launchZoomView.image = [iconView iconImageSnapshot];
+	launchZoomView.image = [[iconView iconImageView] image];
 
 	CGRect zoomViewFrame;
 	zoomViewFrame.origin = [iconView convertPoint:iconView.bounds.origin toView:self.view];
@@ -451,7 +361,9 @@
 
 	[launchZoomView setFrame:zoomViewFrame];
 
+
 	[self.view addSubview:launchZoomView];
+
 
 	[UIView animateWithDuration:0.25 delay:0.0 options: UIViewAnimationOptionCurveEaseInOut animations:^{
         launchZoomView.transform = CGAffineTransformScale(CGAffineTransformIdentity, 2.0f, 2.0f);
@@ -461,8 +373,9 @@
     	[launchZoomView release];
     }];
 
-
 }
+
+
 
 - (void)deactivateLaunchpadWithIconView:(SBIconView*)iconView{
     if(![iconView isInDock])
@@ -471,30 +384,24 @@
 	[self setLaunchpadActive:false animated:true];
 }
 
-- (void)setLaunchpadVisiblePercentage:(float)percentage{
-    self._launchpadVisiblePercentage = percentage;
 
-    float variance = LP_VARIANCE - (LP_VARIANCE * percentage);
+-(void)setLaunchpadActive:(BOOL)activated animated:(BOOL)animated{
 
-    self.iconContentView.contentView.transform = CGAffineTransformScale(CGAffineTransformIdentity, 1 + variance, 1 + variance);
-    self.iconContentView.alpha = percentage;
-}
-
-- (void)setLaunchpadActive:(BOOL)activated animated:(BOOL)animated{
 
 
 	if(activated){
 		[self.iconContentView prepareForDisplay];
 
-        //if([[objc_getClass("SBIconController") sharedInstance] isShowingSearch])
-          //  [[objc_getClass("SBIconController") sharedInstance] _showSearchKeyboardIfNecessary:true];
+        if([[objc_getClass("SBIconController") sharedInstance] isShowingSearch])
+            [[objc_getClass("SBIconController") sharedInstance] _showSearchKeyboardIfNecessary:true];
 
 		if(animated){
 
-            self.iconContentView.contentView.transform = CGAffineTransformScale(CGAffineTransformIdentity, 1 + LP_VARIANCE, 1 + LP_VARIANCE);
-
 			if(self.launchpadIsAnimating)
 				return;
+
+			self.iconContentView.alpha = 0.0f;
+        	self.iconContentView.contentView.transform = CGAffineTransformScale(CGAffineTransformIdentity, 0.90f, 0.90f);
 
             self.launchpadAnimating = true;
             self.launchpadActive = true;
@@ -502,8 +409,8 @@
         	[UIView animateWithDuration:0.25 delay:0.0 options: UIViewAnimationOptionCurveEaseInOut animations:^{
 
                 [self setDockPercentage:0.0];
-
-                [self setLaunchpadVisiblePercentage:1];
+                self.iconContentView.contentView.transform = CGAffineTransformScale(CGAffineTransformIdentity, 1, 1);
+                self.iconContentView.alpha = 1.0f;
 
             } completion:^(BOOL finished){
                 self.launchpadAnimating = false;
@@ -517,25 +424,32 @@
     		self.iconContentView.alpha = 1.0f;
     		self.launchpadActive = true;
             [[[objc_getClass("SBIconController") sharedInstance] contentView] addSubview:[[OSViewController sharedInstance] dock]];
+
+   
     	}
 
 	}else{
-        //[[objc_getClass("SBIconController") sharedInstance] _showSearchKeyboardIfNecessary:false];
+        [[objc_getClass("SBIconController") sharedInstance] _showSearchKeyboardIfNecessary:false];
+
 
 		if(animated){
 
 			if(self.launchpadIsAnimating)
 				return;
-
             self.launchpadAnimating = true;
             self.launchpadActive = false;
 
             [[[OSViewController sharedInstance] view] addSubview:[[OSViewController sharedInstance] dock]];
 
+			self.iconContentView.alpha = 1.0f;
+        	self.iconContentView.contentView.transform = CGAffineTransformScale(CGAffineTransformIdentity, 1.0f, 1.0f);
+
         	[UIView animateWithDuration:0.25 delay:0.0 options: UIViewAnimationOptionCurveEaseInOut animations:^{
                 [[OSSlider sharedInstance] updateDockPosition];
-                [self setLaunchpadVisiblePercentage:0];
+                self.iconContentView.contentView.transform = CGAffineTransformScale(CGAffineTransformIdentity, 0.90f, 0.90f);
+                self.iconContentView.alpha = 0.0f;
             } completion:^(BOOL finished){
+                self.iconContentView.contentView.transform = CGAffineTransformScale(CGAffineTransformIdentity, 1.0f, 1.0f);
                 self.launchpadAnimating = false;
                 [(SpringBoard*)UIApp clearMenuButtonTimer];
             }];
@@ -549,8 +463,6 @@
     	}
 
 	}
-
-
 }
 
 -(BOOL)shouldAutorotateToInterfaceOrientation:(UIInterfaceOrientation)interfaceOrientation{
@@ -565,6 +477,8 @@
     [self.view release];
     [self.iconContentView release];
     [self.switcherBackgroundView release];
+    [self.pinchInGesture release];
+    [self.pinchOutGesture release];
     [super dealloc];
 }
 

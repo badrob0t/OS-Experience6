@@ -2,6 +2,8 @@
 
 
 
+
+
 @implementation OSAppPane
 @synthesize application = _application;
 @synthesize appView = _appView;
@@ -14,8 +16,6 @@
 
 
 -(id)initWithDisplayIdentifier:(NSString*)displayIdentifier{
-
-
 	self.application = [[objc_getClass("SBApplicationController") sharedInstance] applicationWithDisplayIdentifier:displayIdentifier];
 
 
@@ -26,8 +26,13 @@
 
 	self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
-	self.appView = [[self.application mainScreenContextHostManager] hostViewForRequester:@"WindowManager" enableAndOrderFront:true];
+	self.appView = [self.application contextHostViewForRequester:@"WindowManager" enableAndOrderFront:true];
 	[self addSubview:self.appView];
+
+	UIView *overlayView = [[UIView alloc] initWithFrame:self.frame];
+	overlayView.alpha = 0.1;
+	overlayView.backgroundColor = [UIColor grayColor];
+	overlayView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
 	self.windowBar = [[UIToolbar alloc] init];
 	self.windowBar.frame = CGRectMake(0, -44, self.frame.size.width, 44);
@@ -72,10 +77,6 @@
 	[self addSubview:self.windowBarShadowView];
 	[self bringSubviewToFront:self.windowBar];
 
-	[self.windowBar release];
-	[self.windowBarShadowView release];
-
-
 
 	return self;
 }
@@ -85,11 +86,9 @@
 }
 
 - (void)setWindowBarHidden{
-
-
 	CGRect frame = [[self windowBar] frame];
 	frame.origin.y = -frame.size.height;
-
+		
 	[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseIn animations:^{
 		[[self windowBar] setFrame:frame];
 		self.windowBarShadowView.alpha = 0.0;
@@ -97,38 +96,29 @@
 	}completion:^(BOOL finished){
 		[[self windowBar] setHidden:true];
 	}];
-
+		
 	[self setWindowBarOpen:false];
-
-
+	return;
 }
 
 - (void)setWindowBarVisible{
-
-
 	[[self windowBar] setHidden:false];
 	CGRect frame = [[self windowBar] frame];
 	frame.origin.y = 0;
-
+		
 	[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseIn animations:^{
 		[[self windowBar] setFrame:frame];
 		self.windowBarShadowView.alpha = 0.5;
 	}completion:^(BOOL finished){
 
 	}];
-
+		
 	[self setWindowBarOpen:true];
-
-
 }
 
 - (void)dealloc{
-	self.application = nil;
-	self.appView = nil;
-
 	[self.windowBar release];
 	[self.windowBarShadowView release];
-
 	[super dealloc];
 }
 
@@ -141,14 +131,11 @@
 
 - (void)contractButtonPressed{
 
-
-
 	CGAffineTransform appViewTransform = self.appView.transform;
 
 
 	OSAppWindow *window = [[OSAppWindow alloc] initWithApplication:self.application];
 	window.hidden = true;
-	[[[[OSPaneModel sharedInstance] firstDesktopPane] windows] addObject:window];
 	[[[OSPaneModel sharedInstance] firstDesktopPane] addSubview:window];
 	[window setDelegate:[[OSPaneModel sharedInstance] firstDesktopPane]];
 
@@ -210,12 +197,12 @@
 		}
 
 		CGPoint origin = [self convertPoint:CGPointMake(window.frame.origin.x, window.frame.origin.y + window.windowBar.bounds.size.height) toView:[[OSViewController sharedInstance] view]];
-
+		
 		CGRect appFrame = self.appView.frame;
 		appFrame.origin = origin;
 		self.appView.frame = appFrame;
 
-
+		
 		window.windowBar.frame = CGRectMake(window.frame.origin.x, window.frame.origin.y, window.bounds.size.width, window.windowBar.bounds.size.height);
 
 		self.windowBar.frame = window.windowBar.frame;

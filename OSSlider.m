@@ -1,15 +1,20 @@
 #import "OSSlider.h"
-#import "OSPreferences.h"
 
-#define marginSize [prefs PANE_SEPARATOR_SIZE]
-#define scrollDuration [prefs SCROLL_TO_PANE_DURATION]
+
+#define marginSize 40
+#define scrollDuration 1.0
 #define mcScrollDuration 0.40
+
 
 
 @implementation OSSlider
 @synthesize startingOffset = _startingOffset;
+@synthesize currentPageIndex = _currentPageIndex;
+@synthesize currentPane = _currentPane;
 @synthesize currentOrientation = _currentOrientation;
 @synthesize pageIndexPlaceholder = _pageIndexPlaceholder;
+@synthesize switcherUpGesture = _switcherUpGesture;
+@synthesize switcherDownGesture = _switcherDownGesture;
 
 
 + (id)sharedInstance
@@ -24,9 +29,9 @@
     return _slider;
 }
 
-- (id)init{
 
 
+-(id)init{
 	CGRect frame = [[UIScreen mainScreen] bounds];
 	frame.size.width += marginSize;
 
@@ -39,51 +44,52 @@
 	self.clipsToBounds = false;
 	self.showsHorizontalScrollIndicator = false;
 
-	self.backgroundColor = [UIColor blackColor];
+	self.panGestureRecognizer.minimumNumberOfTouches = 4;
+	self.panGestureRecognizer.cancelsTouchesInView = false;
+
+	self.switcherUpGesture = [[OSSwipeGestureRecognizer alloc] initWithTarget:self action:@selector(handleUpSwitcherGesture:)];
+	self.switcherUpGesture.direction = UISwipeGestureRecognizerDirectionUp;
+	self.switcherUpGesture.numberOfTouchesRequired = 4;
+	[self addGestureRecognizer:self.switcherUpGesture];
+
+	self.switcherDownGesture = [[OSSwipeGestureRecognizer alloc] initWithTarget:self action:@selector(handleDownSwitcherGesture:)];
+	self.switcherDownGesture.direction = UISwipeGestureRecognizerDirectionDown;
+	self.switcherDownGesture.numberOfTouchesRequired = 4;
+	[self addGestureRecognizer:self.switcherDownGesture];	
+
+	[self.panGestureRecognizer requireGestureRecognizerToFail:self.switcherUpGesture];
+	[self.panGestureRecognizer requireGestureRecognizerToFail:self.switcherDownGesture];
+
 
 	[self setDelegate:self];
-
-	[self removeGestureRecognizer:self.panGestureRecognizer];
-
-
 
 	return self;
 }
 
-- (void)handleUpSwitcherGesture:(UISwipeGestureRecognizer *)gesture{
 
-
+-(void)handleUpSwitcherGesture:(UISwipeGestureRecognizer *)gesture{
 	if([[self currentPane] isKindOfClass:[OSAppPane class]]){
 		if([(OSAppPane*)[self currentPane] windowBarIsOpen]){
 			[(OSAppPane*)[self currentPane] setWindowBarHidden];
 			return;
 		}
 	}
-	[[OSViewController sharedInstance] setMissionControlActive:true animated:true];
-
-
+	[[OSViewController sharedInstance] setMissionControlActive:true animated:true]; 
 }
 
-- (void)handleDownSwitcherGesture:(UISwipeGestureRecognizer *)gesture{
-
-
-	if([[OSViewController sharedInstance] missionControlIsActive]){
-		[[OSViewController sharedInstance] setMissionControlActive:false animated:true];
-		return;
-	}
-
-	if([[self currentPane] isKindOfClass:[OSAppPane class]]){
+-(void)handleDownSwitcherGesture:(UISwipeGestureRecognizer *)gesture{
+	if([[self currentPane] isKindOfClass:[OSAppPane class]] && ![[OSViewController sharedInstance] missionControlIsActive]){
 		if(![(OSAppPane*)[self currentPane] windowBarIsOpen]){
 			[(OSAppPane*)[self currentPane] setWindowBarVisible];
 		}
 	}
 
-
+	[[OSViewController sharedInstance] setMissionControlActive:false animated:true]; 
 }
 
-- (void)willRotateToInterfaceOrientation: (UIInterfaceOrientation)orientation duration:(NSTimeInterval)duration{
 
 
+-(void)willRotateToInterfaceOrientation: (UIInterfaceOrientation)orientation duration:(NSTimeInterval)duration{
 	int appViewDegrees;
 
 	switch(orientation){
@@ -110,7 +116,7 @@
 			frame.origin = CGPointMake(0, 0);
 			[appView setFrame:frame];
  		}else if([pane isKindOfClass:[OSDesktopPane class]]){
- 			//[[(OSDesktopPane*)pane wallpaperView] setOrientation:orientation duration:duration];
+ 			[[(OSDesktopPane*)pane wallpaperView] setOrientation:orientation duration:duration];
  		}
  	}
 
@@ -120,13 +126,9 @@
 
  	[self updateDockPosition];
 
-
-
 }
 
-- (void)addPane:(OSPane*)pane{
-
-
+-(void)addPane:(OSPane*)pane{
 
 	CGSize contentSize = self.contentSize;
 	contentSize.width = (marginSize + pane.frame.size.width) * [[OSPaneModel sharedInstance] count];
@@ -147,19 +149,13 @@
 	[self addSubview:pane];
 
 	[self alignPanes];
-
-
 }
 
 
 - (void)removePane:(OSPane*)pane{
-
-
+	
 	if([pane isKindOfClass:[OSDesktopPane class]]){
-
-		NSArray *windows = [[(OSDesktopPane*)pane windows] copy];
-
-		for(OSWindow *window in windows){
+		for(OSWindow *window in [(OSDesktopPane*)pane windows]){
 
 			OSDesktopPane *toPane = nil;
 			for(OSDesktopPane *desktopPane in [[OSPaneModel sharedInstance] panes]){
@@ -177,20 +173,17 @@
 			[window switchToDesktopPane:toPane];
 			[self bringSubviewToFront:window];
 		}
-
-		[windows release];
 	}
 
 	OSPane *destination = nil;
-
+	
 	if(pane != [self currentPane]){
 		destination = [self currentPane];
 	}else{
-		int index = [[[OSPaneModel sharedInstance] panes] indexOfObject:pane];
-		if(index > 0){
-			destination = [[OSPaneModel sharedInstance] paneAtIndex:index - 1];
-		}else{
-			destination = [[OSPaneModel sharedInstance] paneAtIndex:index + 1];
+		for(OSDesktopPane *desktopPane in [[OSPaneModel sharedInstance] panes]){
+			if(![desktopPane isKindOfClass:[OSDesktopPane class]] || desktopPane == pane)
+				continue;
+			destination = desktopPane;
 		}
 	}
 
@@ -203,21 +196,20 @@
 		[self alignPanes];
 		[[OSThumbnailView sharedInstance] updateSelectedThumbnail];
 	});
-
-
+	
 }
 
-- (void)alignPanes{
+-(void)alignPanes{
 	self.contentSize = CGSizeMake([[OSPaneModel sharedInstance] count] * self.bounds.size.width, self.bounds.size.height);
 
 	for(OSPane *pane in [[OSPaneModel sharedInstance] panes]){
 		[pane paneIndexWillChange];
-
+		
 		CGRect bounds = CGRectMake(0, 0, self.bounds.size.width - marginSize, self.bounds.size.height);
 		pane.bounds = bounds;
 
 		[pane setCenter:CGPointMake((self.bounds.size.width * [[OSPaneModel sharedInstance] indexOfPane:pane]) - (marginSize / 2) + (self.bounds.size.width / 2), pane.center.y)];
-
+		
 		pane.layer.shadowPath = [UIBezierPath bezierPathWithRect:pane.bounds].CGPath;
 
 		[pane paneIndexDidChange];
@@ -235,20 +227,22 @@
 
 
 
-- (void)updateDockPosition{
-
-	if([[objc_getClass("SBUIController") sharedInstance] scaleGestureInProgress]){
-		return;
-	}
+-(void)updateDockPosition{
 
 	OSPane *intrudingPane;
+
 	CGRect currentPaneRect = CGRectIntersection(self.currentPane.frame, self.bounds);
-	CGRect intrudingPaneRect = CGRectZero;
+
+	CGRect intrudingPaneRect;
 
 	if(self.contentOffset.x >= self.currentPane.frame.origin.x){
+
 		intrudingPane = [[OSPaneModel sharedInstance] paneAtIndex:self.currentPageIndex + 1];
+
 	}else{
+
 		intrudingPane = [[OSPaneModel sharedInstance] paneAtIndex:self.currentPageIndex - 1];
+		
 	}
 
 	if(!intrudingPane && self.currentPane.showsDock){
@@ -263,7 +257,7 @@
 
 	float currentPanePercentage = (currentPaneRect.size.width * 100) / self.frame.size.width;
 	float intrudingPanePercentage = (intrudingPaneRect.size.width * 100) / self.frame.size.width;
-
+	
 	float shownPercentage = 0;
 
 	if(!self.currentPane.showsDock)
@@ -277,32 +271,30 @@
 	[[OSViewController sharedInstance] setDockPercentage:shownPercentage];
 }
 
-- (BOOL)isPortrait{
+-(BOOL)isPortrait{
 	if([[UIApplication sharedApplication] statusBarOrientation] == UIInterfaceOrientationPortrait || [[UIApplication sharedApplication] statusBarOrientation] == UIInterfaceOrientationPortraitUpsideDown){
         return true;
     }
     return false;
 }
 
-- (int)currentPageIndex{
+-(int)currentPageIndex{
 	return nearbyint(self.contentOffset.x / self.bounds.size.width);
 }
 
-- (OSPane*)currentPane{
+-(OSPane*)currentPane{
 	return [[OSPaneModel sharedInstance] paneAtIndex:self.currentPageIndex];
 }
 
 - (void)scrollToPane:(OSPane*)pane animated:(BOOL)animated{
-
-
 	if(!animated){
 		self.contentOffset = CGPointMake([[OSPaneModel sharedInstance] indexOfPane:pane] * self.bounds.size.width, 0);
 		[self updateDockPosition];
 		[[OSThumbnailView sharedInstance] updateSelectedThumbnail];
 	}else{
-		[UIView animateWithDuration:([[OSViewController sharedInstance] missionControlIsActive] ? mcScrollDuration : scrollDuration)
-			delay:([[OSViewController sharedInstance] missionControlIsActive] ? 0 : 0.25)
-			options: UIViewAnimationOptionCurveEaseInOut
+		[UIView animateWithDuration:([[OSViewController sharedInstance] missionControlIsActive] ? mcScrollDuration : scrollDuration) 
+			delay:([[OSViewController sharedInstance] missionControlIsActive] ? 0 : 0.25) 
+			options: UIViewAnimationOptionCurveEaseInOut 
 			animations:^{
 
 				CGRect bounds = [self bounds];
@@ -311,59 +303,26 @@
         		[self updateDockPosition];
         		[[OSThumbnailView sharedInstance] updateSelectedThumbnail];
 
-        	}completion:^(BOOL completed){
-        	}];
+        	}completion:^(BOOL finished){}
+        ];
 	}
-
-
-}
-
-- (void)beginPaging{
-	self.pageOffsetBefore = self.contentOffset.x;
-}
-
-- (void)updatePaging:(float)percentage{
-
-	CGPoint velocity = [self.swipeGestureRecognizer movementVelocityInPointsPerSecond];
-
-	Ivar horizontalVelocity_ivar = class_getInstanceVariable(object_getClass(self), "_horizontalVelocity");
-	Ivar previousHorizontalVelocity_ivar = class_getInstanceVariable(object_getClass(self), "_previousHorizontalVelocity");
-	if (!horizontalVelocity_ivar || !previousHorizontalVelocity_ivar) return;
-
-	double *horizontalVelocity = ((double*)((uint8_t*)self + ivar_getOffset(horizontalVelocity_ivar)));
-	double *previousHorizontalVelocity = ((double*)((uint8_t*)self + ivar_getOffset(previousHorizontalVelocity_ivar)));
-
-	*previousHorizontalVelocity = *horizontalVelocity;
-	*horizontalVelocity = -(velocity.x / 300);
-
-	float pageWidth = self.frame.size.width;
-
-	float newContentOffset = 0;
-	newContentOffset = (-percentage * pageWidth) + self.pageOffsetBefore;
-
-#ifdef __LP64__ /* This doesn't seem to work on 32 bit devices. Crashes with a bus error. */
-	BOOL outsideX;
-	self.contentOffset = [self _rubberBandContentOffsetForOffset:CGPointMake(newContentOffset, self.contentOffset.y) outsideX:&outsideX outsideY:NULL];
-#endif
-
-}
-
-- (void)swipeGestureEndedWithCompletionType:(long long)arg1 cumulativePercentage:(double)arg2{
-
-
-	Ivar horizontalVelocity_ivar = class_getInstanceVariable(object_getClass(self), "_horizontalVelocity");
-	if (!horizontalVelocity_ivar) return;
-	double *horizontalVelocity = ((double*)((uint8_t*)self + ivar_getOffset(horizontalVelocity_ivar)));
-
-	[self _prepareToPageWithHorizontalVelocity:*horizontalVelocity verticalVelocity:0];
-	[self _endPanNormal:true];
-
-
-}
-
-- (void)dealloc{
-	[super dealloc];
 }
 
 
 @end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
