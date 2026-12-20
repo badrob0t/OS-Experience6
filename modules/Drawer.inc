@@ -1,3 +1,5 @@
+static const NSTimeInterval drawerDuration=0.30;
+static const UIViewAnimationOptions drawerOptions=UIViewAnimationOptionCurveEaseOut|UIViewAnimationOptionBeginFromCurrentState;
 // Keep the notification list and its system lifecycle. Only an edge request
 // uses this geometry. Lock-screen presentations pass through.
 static BOOL sideActive,preparing,layingOut,closing;
@@ -179,7 +181,7 @@ static void showPanel(void){
     UIView *view=[controller listView];
     closeGesture([view slidingView]);
     reportPosition(view);
-    [UIView animateWithDuration:0.30 delay:0 options:UIViewAnimationOptionCurveEaseOut|UIViewAnimationOptionBeginFromCurrentState animations:^{
+    [UIView animateWithDuration:drawerDuration delay:0 options:drawerOptions animations:^{
         fraction=1;
         arrange(view);
     } completion:^(BOOL finished){
@@ -212,7 +214,7 @@ static void dismiss(id obj,SEL cmd,BOOL animated,BOOL fade,BOOL keep){
     if(closing)return;
     closing=YES;
     unsigned token=++generation;
-    [UIView animateWithDuration:0.16 delay:0 options:UIViewAnimationOptionBeginFromCurrentState|UIViewAnimationOptionCurveEaseOut animations:^{
+    [UIView animateWithDuration:drawerDuration delay:0 options:drawerOptions animations:^{
         fraction=0;
         arrange([obj listView]);
     } completion:^(BOOL finished){
