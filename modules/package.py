@@ -25,12 +25,13 @@ text=('Проведите двумя пальцами от правого кра
 items=[dict(cell='PSGroupCell',label=name,footerText=text)]
 for key,label in [('Enabled','Включить'),('Left','Слева')]+([('Single','Одним пальцем'),('Wide','Расширить зону жеста')] if side else []):
     items.append(dict(cell='PSSwitchCell',key=key,label=label,get='read:',set='write:forSpecifier:'))
+items.append(dict(cell='PSButtonCell',label='Проверить панель' if side else 'Проверить баннер',action='preview:'))
 items.extend([dict(cell='PSGroupCell',footerText='При установленном '+('MountainCenter' if side else 'Emblem')+' модуль пропускает запуск. После сбоя при старте выключите и включите модуль для повторной попытки.'),dict(cell='PSButtonCell',label='Перезапустить интерфейс',action='restart:')])
 write(bundle+m+'.plist',dict(title=name,items=items))
 (stage/'DEBIAN').mkdir()
 (stage/'DEBIAN/control').write_text(f'''Package: {prefix}
 Name: {name}
-Version: 0.1.0~test1
+Version: 0.1.0~test3
 Architecture: iphoneos-arm
 Maintainer: badrob0t
 Depends: mobilesubstrate, preferenceloader, firmware (>= 6.1), firmware (<< 6.2), io.github.badrob0t.osexperience6 (>= 1.0.7-3~perf2)

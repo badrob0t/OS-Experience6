@@ -40,3 +40,14 @@ __attribute__((constructor)) static void startModule(void){
         });
     }
 }
+// One-shot preview from the module's own settings. Do not open a panel while locked.
+static void preview(void);
+static void previewRequest(CFNotificationCenterRef center,void *observer,CFStringRef name,const void *object,CFDictionaryRef info){
+    dispatch_async(dispatch_get_main_queue(),^{
+        if(unlink([SETTINGS @".preview" fileSystemRepresentation])==0 && unlocked())preview();
+    });
+}
+static void enablePreview(void){
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),NULL,previewRequest,
+        (CFStringRef)MODULE,NULL,CFNotificationSuspensionBehaviorDeliverImmediately);
+}

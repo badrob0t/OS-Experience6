@@ -33,6 +33,10 @@
     if(confirm)[a addButtonWithTitle:@"Перезапустить"];
     [a show];[a release];
 }
+-(void)preview:(id)s{
+    if([[NSData data] writeToFile:SETTINGS @".preview" atomically:YES])
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),(CFStringRef)MODULE,NULL,NULL,YES);
+}
 -(void)restart:(id)s{[self alert:@"Сохраните изменения в открытых приложениях." confirm:YES];}
 -(void)alertView:(UIAlertView*)v clickedButtonAtIndex:(NSInteger)i{
     if(i==1 && system("/usr/bin/killall -TERM SpringBoard")!=0)[self alert:@"Перезапустите интерфейс вручную." confirm:NO];
