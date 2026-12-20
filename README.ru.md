@@ -2,6 +2,8 @@
 
 Оконный режим для iPad с iOS 6.1.x.
 
+[OSESide Test11](https://github.com/badrob0t/OS-Experience6/releases/tag/oseside-test11) · Боковая панель Центра уведомлений. Проведите двумя пальцами от правого края влево, чтобы открыть её. Смахните вправо, чтобы закрыть.
+
 <img width="960" height="1280" alt="изображение" src="https://github.com/user-attachments/assets/000839e1-5db1-46cd-82f5-7450329cf0b0" />
 
 | Жест | Действие |

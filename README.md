@@ -4,6 +4,8 @@ Windowed multitasking for iPad on iOS 6.1.x.
 
 [Install via Cydia](https://badrob0t.github.io/cydia/) · [Русский](README.ru.md)
 
+[OSESide Test11](https://github.com/badrob0t/OS-Experience6/releases/tag/oseside-test11) · Optional Notification Center panel. Swipe left from the right edge with two fingers to open it. Swipe right to close.
+
 ## Gestures
 
 | Gesture | Action |
