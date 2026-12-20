@@ -1,0 +1,4 @@
+obj/
+*.deb
+.DS_Store
+.theos/
