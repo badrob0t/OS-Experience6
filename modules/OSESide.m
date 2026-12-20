@@ -22,6 +22,10 @@ static void (*motion)(id,SEL,Touch *,unsigned,CGPoint);
 static void (*slide)(UIView *,SEL,CGFloat);
 static void showPanel(void){
     if(!unlocked())return;
+    static CFAbsoluteTime lastRequest;
+    CFAbsoluteTime now=CFAbsoluteTimeGetCurrent();
+    if(now-lastRequest<0.8)return;
+    lastRequest=now;
     id controller=[list sharedInstance], gate=[windowController sharedInstance];
     if(!controller || [controller isAnimating])return;
     if([controller listViewIsActive]){
@@ -31,6 +35,44 @@ static void showPanel(void){
         [controller showListViewAnimated:YES];
     }
 }
+// Attach to the existing OS desktop only. No transparent window over other apps.
+@interface OSEDesktopEdge : NSObject<UIGestureRecognizerDelegate>
+@end
+@implementation OSEDesktopEdge
+-(BOOL)gestureRecognizer:(UIGestureRecognizer*)g shouldReceiveTouch:(UITouch*)touch{
+    CGPoint p=[touch locationInView:g.view];
+    CGFloat w=g.view.bounds.size.width;
+    return unlocked() && (left ? p.x<=margin : p.x>=w-margin);
+}
+-(BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other{
+    return YES;
+}
+-(void)swiped:(UISwipeGestureRecognizer *)g{
+    if(g.state==UIGestureRecognizerStateRecognized){
+        NSLog(@"OSESide desktop swipe");
+        showPanel();
+    }
+}
+-(void)attach{
+    for(UIWindow *window in [UIApplication sharedApplication].windows){
+        UIViewController *root=window.rootViewController;
+        if(![root isKindOfClass:NSClassFromString(@"OSViewController")] || !root.isViewLoaded)continue;
+        for(UIGestureRecognizer *g in root.view.gestureRecognizers)if(g.delegate==self)return;
+        UISwipeGestureRecognizer *swipe=[[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swiped:)];
+        swipe.direction=left?UISwipeGestureRecognizerDirectionRight:UISwipeGestureRecognizerDirectionLeft;
+        swipe.numberOfTouchesRequired=fingers;
+        swipe.cancelsTouchesInView=NO;
+        swipe.delaysTouchesBegan=NO;
+        swipe.delaysTouchesEnded=NO;
+        swipe.delegate=self;
+        [root.view addGestureRecognizer:swipe];
+        [swipe release];
+        NSLog(@"OSESide desktop ready");
+        return;
+    }
+}
+@end
+
 static void preview(void){ showPanel(); }
 static void handle(id obj, SEL cmd,Touch *t,unsigned n,CGPoint centroid){
     BOOL fire=NO;
@@ -43,7 +85,7 @@ static void handle(id obj, SEL cmd,Touch *t,unsigned n,CGPoint centroid){
             static double last;
             double now=CFAbsoluteTimeGetCurrent();
             BOOL began=now-last>0.32;
-            if(began)NSLog(@"OSESide gesture fingers %u orientation %d",n,o);
+
             last=now;
             CGFloat x=0,y=0;
             for(unsigned i=0;i<n;i++){
@@ -130,6 +172,10 @@ static BOOL installHooks(NSDictionary *p){
     if(signature(view,sizeSelector,"v20@0:4f8f12f16")){
         MSHookMessageEx(view,sizeSelector,(IMP)sizeChanged,(IMP *)&resize);
     }
+    static OSEDesktopEdge *desktop;
+    desktop=[OSEDesktopEdge new];
+    for(int i=1;i<=3;i++)
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)i*i*NSEC_PER_SEC),dispatch_get_main_queue(),^{[desktop attach];});
     enablePreview();
     return motion && slide;
 }

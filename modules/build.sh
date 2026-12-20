@@ -18,5 +18,6 @@ for m in OSECards OSESide; do
     ldid -S "$stage$target"
     ldid -S "$pref"
     find "$stage" -type d -exec chmod 755 {} +
-    dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" "${m}_0.1.0~test3_iphoneos-arm.deb"
+    version=$(sed -n "s|^Version: ||p" "$stage/DEBIAN/control")
+    dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" "${m}_${version}_iphoneos-arm.deb"
 done
