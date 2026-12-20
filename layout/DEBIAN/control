@@ -1,9 +1,9 @@
 Package: com.eswick.osexperience
 Name: OS Experience
-Depends: mobilesubstrate, firmware (>= 6.1), firmware (<< 7.0)
-Version: 0.8.0~ios613-1
+Depends: mobilesubstrate, preferenceloader, firmware (>= 6.1), firmware (<< 7.0)
+Version: 1.0.7~ios6port1
 Architecture: iphoneos-arm
-Description: Experimental OS Experience beta for jailbroken iPads on iOS 6.1.x (660adbf).
+Description: iOS 6 backport of OS Experience preferences and snapping from 1.0.7 on the 0.8.0 engine.
 Maintainer: Evan Swick
 Author: Evan Swick
 Section: Tweaks

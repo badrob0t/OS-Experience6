@@ -24,4 +24,8 @@
 
 
 
+@property (nonatomic, assign) BOOL showingRightSnapIndicator;
+@property (nonatomic, assign) BOOL showingLeftSnapIndicator;
+@property (nonatomic, retain) UIView *snapIndicator;
+@property (nonatomic, assign) CGFloat oseSnapMargin;
 @end

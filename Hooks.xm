@@ -1,3 +1,4 @@
+#import "OSESettings.h"
 #import "include.h"
 #import "OSViewController.h"
 #import "OSAppPane.h"
@@ -847,6 +848,7 @@ static BOOL networkActivity;
 
 __attribute__((constructor))
 static void initialize() {
+    @autoreleasepool { if (!OSEValue(@"ENABLED",1,0,1)) return; }
 	if([[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"com.apple.backboardd"]){
 		%init(Backboard);
 		MSHookFunction(&IOHIDEventSystemOpen, MSHake(IOHIDEventSystemOpen));

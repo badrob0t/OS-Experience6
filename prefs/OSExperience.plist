@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>После включения или отключения перезапустите интерфейс.</string>
+			<key>label</key>
+			<string>OS Experience</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>get</key>
+			<string>getEnabled:</string>
+			<key>label</key>
+			<string>Включить</string>
+			<key>set</key>
+			<string>setEnabled:forSpecifier:</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Снимки полноэкранных приложений обновляются раз в секунду, пока открыт обзор. Для экономии памяти отключите обновление.</string>
+			<key>label</key>
+			<string>Mission Control</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>get</key>
+			<string>getLivePreviews:</string>
+			<key>label</key>
+			<string>Обновлять миниатюры</string>
+			<key>set</key>
+			<string>setLivePreviews:forSpecifier:</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Меньше — быстрее. По умолчанию 1 секунда.</string>
+			<key>label</key>
+			<string>Длительность перехода, с</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>get</key>
+			<string>getAppTransitionSpeed:</string>
+			<key>max</key>
+			<real>1.5</real>
+			<key>min</key>
+			<real>0.1</real>
+			<key>set</key>
+			<string>setAppTransitionSpeed:forSpecifier:</string>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>В альбомной ориентации потяните окно за заголовок к левому или правому краю.</string>
+			<key>label</key>
+			<string>Окна</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>get</key>
+			<string>getSnap:</string>
+			<key>label</key>
+			<string>Привязка к краям</string>
+			<key>set</key>
+			<string>setSnap:forSpecifier:</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string></string>
+			<key>label</key>
+			<string>Ширина зоны привязки, пт</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>get</key>
+			<string>getMargin:</string>
+			<key>max</key>
+			<real>60.0</real>
+			<key>min</key>
+			<real>5.0</real>
+			<key>set</key>
+			<string>setMargin:forSpecifier:</string>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Четыре пальца вниз в приложении открывают панель окна. Четыре вверх открывают обзор. Сведите пять пальцев для запуска приложений.</string>
+			<key>label</key>
+			<string>Управление</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>restart:</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>Перезапустить интерфейс</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Evan Swick · Адаптация функций 1.0.7 для ядра 0.8.0</string>
+			<key>label</key>
+			<string>OS Experience · iOS 6</string>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>OS Experience</string>
+</dict>
+</plist>

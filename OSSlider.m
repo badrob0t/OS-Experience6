@@ -1,8 +1,9 @@
+#import "OSESettings.h"
 #import "OSSlider.h"
 
 
 #define marginSize 40
-#define scrollDuration 1.0
+#define scrollDuration OSESpeed()
 #define mcScrollDuration 0.40
 
 

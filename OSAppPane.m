@@ -1,3 +1,4 @@
+#import "OSESettings.h"
 #import "OSAppPane.h"
 
 
@@ -168,7 +169,7 @@
   	frame.origin = animationViewOrigin;
   	self.appView.frame = frame;
 
-  	[UIView animateWithDuration:1.00 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
+  	[UIView animateWithDuration:OSESpeed() delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
 
 		int appViewDegrees;
 

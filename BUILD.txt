@@ -1,6 +1,18 @@
-OS Experience 0.8.0 beta, iPad, iOS 6.1.x
-https://github.com/eswick/osexperience/commit/660adbfcb069f698a97ac8a041d8c812ec0b8213
-Лицензия MIT из master. Нужны Xcode с ld-classic (проверено с Apple clang 16), Theos с Logos и vendor, iPhoneOS6.1.sdk, ldid и dpkg-deb.
-Запуск в каталоге исходников
+OS Experience for iPad / iOS 6.1.x / armv7
+Version 1.0.7~ios6port1, experimental feature backport
+Upstream https://github.com/eswick/osexperience (MIT, Evan Swick)
+Base 660adbf, features and Preferences resources adapted from master 45d32b7.
+Requires Xcode with ld-classic (tested Apple clang 16), iPhoneOS6.1.sdk,
+Theos with Logos and vendor dependencies, ldid, dpkg-deb.
+Run in this directory
 THEOS="$HOME/theos" SDK="$HOME/Downloads/iPhoneOS6.1.sdk" bash build.sh
-Скрипт использует список файлов из Makefile и путь /usr/lib/libsubstrate.dylib. Добавлены импорты QuartzCore и OSPaneThumbnail, обновлены метаданные пакета. Оригинальные хуки сохранены. На устройстве не проверено.
+The script uses Makefile for its source list. Clean the obj directory before switching branches.
+Device requirements include MobileSubstrate and PreferenceLoader.
+The Russian Settings pane stores preferences at
+/var/mobile/Library/Preferences/com.eswick.osexperience.plist
+Enable/disable requires a backboardd restart. Other preferences are read when
+starting the next gesture, animation or Mission Control session.
+Live thumbnails use one snapshot per second for fullscreen apps while in Mission Control,
+off by default. This is not the iOS 7 mirror implementation. The engine, gestures
+and IPC are retained from the iOS 6 beta. The 1.0.7 tutorial and Activator integration
+are not included. Snap to screen edges in landscape and tap-to-select are included.

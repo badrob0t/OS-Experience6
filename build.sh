@@ -21,7 +21,15 @@ cp LICENSE "$stage/usr/share/doc/com.eswick.osexperience/copyright"
 cp obj/OSExperience.dylib "$dest/"
 ldid -S "$dest/OSExperience.dylib"
 plutil -convert xml1 -o "$dest/OSExperience.plist" OSExperience.plist
+bundle="$stage/Library/PreferenceBundles/OSExperiencePrefs.bundle"
+loader="$stage/Library/PreferenceLoader/Preferences"
+mkdir -p "$bundle" "$loader"
+cp prefs/Info.plist prefs/OSExperience.plist prefs/*.png "$bundle/"
+cp prefs/entry.plist "$loader/OSExperience.plist"
+cp prefs/*.png "$loader/"
+clang "${flags[@]}" -Wl,-ld_classic -Os -bundle prefs/Controller.m -framework UIKit -framework Foundation -framework Preferences -lobjc -o "$bundle/OSExperiencePrefs"
+ldid -S "$bundle/OSExperiencePrefs"
 find "$stage" -type d -exec chmod 755 {} +
 find "$stage" -type f -exec chmod 644 {} +
-chmod 755 "$dest/OSExperience.dylib"
-COPYFILE_DISABLE=1 dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" OSExperience-0.8.0-ios613-armv7.deb
+chmod 755 "$dest/OSExperience.dylib" "$bundle/OSExperiencePrefs"
+COPYFILE_DISABLE=1 dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" OSExperience-1.0.7-ios6-port1.deb

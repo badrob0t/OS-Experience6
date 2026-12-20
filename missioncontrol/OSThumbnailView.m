@@ -148,6 +148,11 @@
 	
 	UILongPressGestureRecognizer *longPressRecognizer = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleThumbnailLongPress:)];
 	[thumbnail addGestureRecognizer:longPressRecognizer];
+    UITapGestureRecognizer *tap=[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(oseSelect:)];
+    [tap requireGestureRecognizerToFail:longPressRecognizer];
+    tap.cancelsTouchesInView=NO;
+    [thumbnail addGestureRecognizer:tap];
+    [tap release];
 	[longPressRecognizer release];
 
 	[self.wrapperView addSubview:thumbnail];
@@ -196,6 +201,11 @@
 
 }
 
+- (void)oseSelect:(UITapGestureRecognizer *)tap {
+    OSPaneThumbnail *t=(OSPaneThumbnail *)tap.view;
+    if(t.closeboxVisible) { [t setCloseboxVisible:NO animated:YES]; return; }
+    [[OSSlider sharedInstance] scrollToPane:t.pane animated:YES];
+}
 - (void)handleThumbnailLongPress:(UILongPressGestureRecognizer *)gesture{
 
 	if([gesture state] == UIGestureRecognizerStateBegan){

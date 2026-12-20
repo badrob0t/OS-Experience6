@@ -1,3 +1,4 @@
+#import "OSESettings.h"
 #import "missioncontrol/OSPaneThumbnail.h"
 #import "OSViewController.h"
 
@@ -84,14 +85,26 @@
     }
 }
 
+- (void)oseRefresh {
+    if (!self.missionControlIsActive || !OSEValue(@"LIVE_PREVIEWS",0,0,1)) return;
+    for (OSPaneThumbnail *t in [[[OSThumbnailView sharedInstance] wrapperView] subviews]) {
+        if ([t isKindOfClass:[OSPaneThumbnail class]] && [t.pane isKindOfClass:[OSAppPane class]]) {
+            @autoreleasepool { [t updateImageAnimated:NO]; }
+        }
+    }
+    [self performSelector:@selector(oseRefresh) withObject:nil afterDelay:1.0];
+}
 - (void)setMissionControlActive:(BOOL)active animated:(BOOL)animated{
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(oseRefresh) object:nil];
+    if(active && OSEValue(@"LIVE_PREVIEWS",0,0,1))
+        [self performSelector:@selector(oseRefresh) withObject:nil afterDelay:1.0];
 
     if(active){
 
         //self.tempView.frame = [self missionControlWindowConstraints]; //(Visualize missionControlWindowConstraints)
 
         for(OSPaneThumbnail *thumbnail in [[[OSThumbnailView sharedInstance] wrapperView] subviews]){
-            [thumbnail updateImage];
+            if ([thumbnail isKindOfClass:[OSPaneThumbnail class]]) [thumbnail updateImage];
         }
         [[UIApplication sharedApplication] setStatusBarHidden:true withAnimation:true];
 

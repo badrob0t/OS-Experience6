@@ -230,7 +230,7 @@
 }
 
 - (void)updateImageAnimated:(BOOL)animated{
-	dispatch_async(dispatch_get_global_queue( DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+	dispatch_async(dispatch_get_main_queue(), ^{
 
 		UIImage *image = nil;
 
@@ -238,7 +238,8 @@
 			UIView *zoomView = [[objc_getClass("SBUIController") sharedInstance] systemGestureSnapshotWithIOSurfaceSnapshotOfApp:[(OSAppPane*)self.pane application] includeStatusBar:true];
 			
 			CGRect frame = zoomView.bounds;
-			int appViewDegrees;
+            if (CGRectIsEmpty(frame)) return;
+			int appViewDegrees = 0;
 
 			switch([UIApp statusBarOrientation]){
 				case UIInterfaceOrientationPortrait:
@@ -255,7 +256,9 @@
 					break;
 			}
 
-			UIGraphicsBeginImageContextWithOptions(frame.size, zoomView.opaque, [UIScreen mainScreen].scale);
+			CGFloat ratio=MIN(1.0, 320.0/MAX(frame.size.width,frame.size.height));
+            UIGraphicsBeginImageContextWithOptions(CGSizeMake(frame.size.width*ratio,frame.size.height*ratio), NO, 1);
+            CGContextScaleCTM(UIGraphicsGetCurrentContext(),ratio,ratio);
     		[zoomView.layer renderInContext:UIGraphicsGetCurrentContext()];
   			image = [UIGraphicsGetImageFromCurrentImageContext() imageRotatedByDegrees:appViewDegrees];
 
@@ -300,6 +303,7 @@
 	}completion:^(BOOL finished){
 		[self.imageView removeFromSuperview];
 		self.imageView = newImageView;
+        [newImageView release];
 
 		self.imageView.layer.shadowOffset = CGSizeMake(0, 0);
 		self.imageView.layer.shadowRadius = 5;
