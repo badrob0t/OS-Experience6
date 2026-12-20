@@ -6,7 +6,7 @@
 
 @interface SBAppContextHostManager : NSObject
 
-- (CGImageRef)createIOSurfaceForFrame:(struct CGRect)arg1;
+- (CGImageRef)createIOSurfaceForFrame:(struct CGRect)arg1 CF_RETURNS_RETAINED;
 - (CGImageRef)createIOSurfaceForFrame:(struct CGRect)arg1 outTransform:(CGAffineTransform*)arg2;
 
 @end

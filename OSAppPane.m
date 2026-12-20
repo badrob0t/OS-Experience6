@@ -17,25 +17,21 @@
 
 
 -(id)initWithDisplayIdentifier:(NSString*)displayIdentifier{
-	self.application = [[objc_getClass("SBApplicationController") sharedInstance] applicationWithDisplayIdentifier:displayIdentifier];
+	SBApplication *app = [[objc_getClass("SBApplicationController") sharedInstance] applicationWithDisplayIdentifier:displayIdentifier];
 
 
-	if(![super initWithName:self.application.displayName thumbnail:nil]){
+	if (!(self = [super initWithName:app.displayName thumbnail:nil])){
 		return nil;
 	}
 
 
-	self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+	self.application = app;
+    self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
 	self.appView = [self.application contextHostViewForRequester:@"WindowManager" enableAndOrderFront:true];
 	[self addSubview:self.appView];
 
-	UIView *overlayView = [[UIView alloc] initWithFrame:self.frame];
-	overlayView.alpha = 0.1;
-	overlayView.backgroundColor = [UIColor grayColor];
-	overlayView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-
-	self.windowBar = [[UIToolbar alloc] init];
+	self.windowBar = [[[UIToolbar alloc] init] autorelease];
 	self.windowBar.frame = CGRectMake(0, -44, self.frame.size.width, 44);
 	self.windowBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	self.windowBar.hidden = true;
@@ -66,7 +62,7 @@
 
 	self.windowBarOpen = false;
 
-	self.windowBarShadowView = [[UIView alloc] initWithFrame:self.frame];
+	self.windowBarShadowView = [[[UIView alloc] initWithFrame:self.frame] autorelease];
 	self.windowBarShadowView.backgroundColor = [UIColor blackColor];
 	self.windowBarShadowView.alpha = 0.0;
 	self.windowBarShadowView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -118,8 +114,10 @@
 }
 
 - (void)dealloc{
-	[self.windowBar release];
-	[self.windowBarShadowView release];
+	[_application release];
+    [_appView release];
+    [_windowBar release];
+	[_windowBarShadowView release];
 	[super dealloc];
 }
 
@@ -171,7 +169,7 @@
 
   	[UIView animateWithDuration:OSESpeed() delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
 
-		int appViewDegrees;
+		int appViewDegrees = 0;
 
 		switch([self.application statusBarOrientation]){
 			case UIInterfaceOrientationPortrait:

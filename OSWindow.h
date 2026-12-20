@@ -41,6 +41,7 @@
 @property (nonatomic, readwrite) float maxScale;
 
 - (id)initWithFrame:(CGRect)arg1 title:(NSString*)title;
+- (void)setOverviewDragEnabled:(BOOL)enabled;
 - (void)stopButtonPressed;
 - (CGRect) CGRectFromCGPoints:(CGPoint)p1 p2:(CGPoint)p2;
 - (void)switchToDesktopPane:(id)pane;

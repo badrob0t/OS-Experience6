@@ -3,7 +3,7 @@ Conflicts: com.eswick.osexperience
 Replaces: com.eswick.osexperience
 Name: OS Experience6
 Depends: mobilesubstrate, preferenceloader, firmware (>= 6.1), firmware (<< 6.2)
-Version: 1.0.7-2
+Version: 1.0.7-3
 Architecture: iphoneos-arm
 Description: Windowed multitasking for iPad on iOS 6.1.x.
 Maintainer: badrob0t

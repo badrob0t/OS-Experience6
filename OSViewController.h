@@ -25,7 +25,7 @@
 	OSSwitcherBackgroundView *_switcherBackgroundView;
 	OSPinchGestureRecognizer *_pinchOutGesture;
 	OSPinchGestureRecognizer *_pinchInGesture;
-	UIView *_tempView;
+
 }
 
 @property (nonatomic, retain) OSSlider *slider;
@@ -38,7 +38,7 @@
 @property (nonatomic, retain) OSSwitcherBackgroundView *switcherBackgroundView;
 @property (nonatomic, retain) OSPinchGestureRecognizer *pinchOutGesture;
 @property (nonatomic, retain) OSPinchGestureRecognizer *pinchInGesture;
-@property (nonatomic, retain) UIView *tempView;
+
 
 
 
@@ -47,6 +47,7 @@
 - (void)deactivateLaunchpadWithIconView:(SBIconView*)icon;
 - (void)animateIconLaunch:(SBIconView*)iconView;
 - (void)menuButtonPressed;
+- (BOOL)oseUsesAutomaticDock;
 - (void)setDockPercentage:(float)percentage;
 - (void)setMissionControlActive:(BOOL)active animated:(BOOL)animated;
 - (CGRect)missionControlWindowConstraints;

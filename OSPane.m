@@ -20,7 +20,7 @@
 	}
 
 
-	if(![super initWithFrame:frame]){
+	if (!(self = [super initWithFrame:frame])){
 		return nil;
 	}
 
@@ -46,7 +46,10 @@
 - (void)paneIndexDidChange{}
 
 - (void)setName:(NSString*)name{
-	_name = name;
+	if ([_name isEqualToString:name]) return;
+    [name retain];
+    [_name release];
+    _name = name;
 
 	bool found = false;
 
@@ -65,7 +68,7 @@
 				continue;
 			if(thumbnail.pane == self){
 				thumbnail.label.text = self.name;
-				found = true;
+                break;
 			}
 		}
 	}
@@ -83,4 +86,9 @@
 }
 
 
+- (void)dealloc {
+    [_name release];
+    [_thumbnail release];
+    [super dealloc];
+}
 @end

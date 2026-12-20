@@ -10,7 +10,7 @@
 
 
 - (id)initWithTarget:(id)target action:(SEL)action{
-    if(![super initWithTarget:target action:action])
+    if (!(self = [super initWithTarget:target action:action]))
         return nil;
 
    // self.delaysTouchesBegan = true;
@@ -25,6 +25,7 @@
     [super touchesBegan:touches withEvent:event];
 
 
+    if (event.allTouches.count < self.minimumNumberOfTouches) return;
     self.centroid = CGPointZero;
     for(UITouch *touch in [event allTouches]){
         self.centroid = CGPointAdd(self.centroid, [touch locationInView:self.view]);

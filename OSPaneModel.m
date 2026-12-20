@@ -21,10 +21,10 @@
 
 
 - (id)init{
-	if(![super init])
+	if (!(self = [super init]))
 		return nil;
 
-	self.panes = [[NSMutableArray alloc] init];
+	self.panes = [[[NSMutableArray alloc] init] autorelease];
 
 	return self;
 }
@@ -90,7 +90,7 @@
 
 
 - (OSPane*)paneAtIndex:(unsigned int)index{
-	if(index > self.panes.count - 1)
+	if(index >= self.panes.count)
 		return nil;
 	return [self.panes objectAtIndex:index];
 }
@@ -108,7 +108,7 @@
 }
 
 - (void)dealloc{
-	[self.panes release];
+	[_panes release];
 	[super dealloc];
 }
 

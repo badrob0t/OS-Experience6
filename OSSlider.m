@@ -36,7 +36,7 @@
 	CGRect frame = [[UIScreen mainScreen] bounds];
 	frame.size.width += marginSize;
 
-	if(![super initWithFrame:frame]){
+	if (!(self = [super initWithFrame:frame])){
 		return nil;
 	}
 
@@ -48,12 +48,12 @@
 	self.panGestureRecognizer.minimumNumberOfTouches = 4;
 	self.panGestureRecognizer.cancelsTouchesInView = false;
 
-	self.switcherUpGesture = [[OSSwipeGestureRecognizer alloc] initWithTarget:self action:@selector(handleUpSwitcherGesture:)];
+	self.switcherUpGesture = [[[OSSwipeGestureRecognizer alloc] initWithTarget:self action:@selector(handleUpSwitcherGesture:)] autorelease];
 	self.switcherUpGesture.direction = UISwipeGestureRecognizerDirectionUp;
 	self.switcherUpGesture.numberOfTouchesRequired = 4;
 	[self addGestureRecognizer:self.switcherUpGesture];
 
-	self.switcherDownGesture = [[OSSwipeGestureRecognizer alloc] initWithTarget:self action:@selector(handleDownSwitcherGesture:)];
+	self.switcherDownGesture = [[[OSSwipeGestureRecognizer alloc] initWithTarget:self action:@selector(handleDownSwitcherGesture:)] autorelease];
 	self.switcherDownGesture.direction = UISwipeGestureRecognizerDirectionDown;
 	self.switcherDownGesture.numberOfTouchesRequired = 4;
 	[self addGestureRecognizer:self.switcherDownGesture];	
@@ -91,7 +91,7 @@
 
 
 -(void)willRotateToInterfaceOrientation: (UIInterfaceOrientation)orientation duration:(NSTimeInterval)duration{
-	int appViewDegrees;
+	int appViewDegrees = 0;
 
 	switch(orientation){
 		case UIInterfaceOrientationPortrait:
@@ -156,7 +156,7 @@
 - (void)removePane:(OSPane*)pane{
 	
 	if([pane isKindOfClass:[OSDesktopPane class]]){
-		for(OSWindow *window in [(OSDesktopPane*)pane windows]){
+		for(OSWindow *window in [[[(OSDesktopPane*)pane windows] copy] autorelease]){
 
 			OSDesktopPane *toPane = nil;
 			for(OSDesktopPane *desktopPane in [[OSPaneModel sharedInstance] panes]){
@@ -229,6 +229,11 @@
 
 
 -(void)updateDockPosition{
+    OSViewController *controller = [OSViewController sharedInstance];
+    if ([controller oseUsesAutomaticDock]) {
+        [controller setDockPercentage:0];
+        return;
+    }
 
 	OSPane *intrudingPane;
 
@@ -310,6 +315,11 @@
 }
 
 
+- (void)dealloc {
+    [_switcherDownGesture release];
+    [_switcherUpGesture release];
+    [super dealloc];
+}
 @end
 
 

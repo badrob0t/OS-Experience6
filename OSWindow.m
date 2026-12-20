@@ -3,6 +3,10 @@
 #import "missioncontrol/OSPaneThumbnail.h"
 
 
+@interface OSWindow ()
+@property(nonatomic, assign) UIPanGestureRecognizer *overviewDrag; // owned by the view
+@end
+
 @implementation OSWindow
 @synthesize windowBar = _windowBar;
 @synthesize delegate = _delegate;
@@ -17,7 +21,7 @@
 
 
 - (id)initWithFrame:(CGRect)arg1 title:(NSString*)title{
-	if(![super initWithFrame:arg1])
+	if (!(self = [super initWithFrame:arg1]))
 		return nil;
 
 	self.layer.masksToBounds = false;
@@ -28,12 +32,14 @@
 
 	self.maxScale = 50;
 
-	self.windowBar = [[UIToolbar alloc] init];
+	self.windowBar = [[[UIToolbar alloc] init] autorelease];
 	self.windowBar.frame = CGRectMake(0, 0, self.frame.size.width, 40);
 	self.windowBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 
 	UIPanGestureRecognizer *panGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleMCPanGesture:)];
 	panGesture.maximumNumberOfTouches = 1;
+    panGesture.enabled = NO;
+    self.overviewDrag = panGesture;
 	[panGesture requireGestureRecognizerToFail:[[OSSlider sharedInstance] switcherDownGesture]];
 	[panGesture requireGestureRecognizerToFail:[[OSSlider sharedInstance] switcherUpGesture]];
 	[self addGestureRecognizer:panGesture];
@@ -43,7 +49,7 @@
 
 	UIBarButtonItem *closeButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemStop target:self action:@selector(stopButtonPressed)];
 	UIBarButtonItem *titleLabel = [[UIBarButtonItem alloc] initWithTitle:title style:UIBarButtonItemStylePlain target:nil action:nil];
-	self.expandButton = [[UIBarButtonItem alloc] initWithImage:[UIImage imageWithContentsOfFile:@"/Library/Application Support/OS Experience/167-1.png"] style:UIBarButtonItemStylePlain target:self action:@selector(expandButtonPressed)];
+	self.expandButton = [[[UIBarButtonItem alloc] initWithImage:[UIImage imageWithContentsOfFile:@"/Library/Application Support/OS Experience/167-1.png"] style:UIBarButtonItemStylePlain target:self action:@selector(expandButtonPressed)] autorelease];
 	UIBarButtonItem *flexibleSpace1 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
 	UIBarButtonItem *flexibleSpace2 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
 
@@ -79,7 +85,8 @@
 	[resizePanRecognizer release];
 
 
-	[title release];
+	[titleLabel release];
+    [gestureBackdrop release];
 	[closeButton release];
 	[flexibleSpace1 release];
 	[flexibleSpace2 release];
@@ -88,7 +95,21 @@
 	return self;
 }
 
+- (void)setOverviewDragEnabled:(BOOL)enabled {
+    self.overviewDrag.enabled = enabled;
+}
+
 - (void)handleMCPanGesture:(UIPanGestureRecognizer*)gesture{
+    OSViewController *controller = [OSViewController sharedInstance];
+    if (!controller.missionControlActive || self.superview != controller.slider) return;
+    if (gesture.state == UIGestureRecognizerStateCancelled) {
+        self.transform = CGAffineTransformMakeScale(self.maxScale / 100, self.maxScale / 100);
+        CGRect frame = self.frame;
+        frame.origin = self.originBeforeGesture;
+        self.frame = frame;
+        [[OSThumbnailView sharedInstance] updatePressedThumbnails];
+        return;
+    }
 	if(gesture.state == UIGestureRecognizerStateBegan){
 
 		self.grabPoint = [gesture locationInView:self];
@@ -168,6 +189,7 @@
 			continue;
 		if([desktopPane.windows containsObject:self])
 			[desktopPane.windows removeObject:self];
+        if (desktopPane.activeWindow == self) desktopPane.activeWindow = nil;
 	}
 	[self setDelegate:pane];
 	[pane.windows addObject:self];
@@ -201,7 +223,7 @@
 }
 
 - (void)updateTransform:(CGPoint)fingerPosition{
-		const float max = self.grabPointInSuperview.y;
+		const float max = MAX(1.0f, self.grabPointInSuperview.y);
 		const float percentage = fingerPosition.y / max;
 
 		float transform = (((percentage * 100) * (self.maxScale - missionControlMinDragScale)) / 100) + missionControlMinDragScale;
@@ -217,8 +239,8 @@
 }
 
 - (void)dealloc{
-	[self.windowBar release];
-	[self.expandButton release];
+	[_windowBar release];
+	[_expandButton release];
 	[super dealloc];
 }
 

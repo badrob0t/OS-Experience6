@@ -22,13 +22,13 @@ int iconSize = 72;
 
 
 -(id)initWithDirectory:(NSString*)directory frame:(CGRect)frame{
-    if(![super initWithFrame:frame]){
+    if (!(self = [super initWithFrame:frame])){
         return nil;
     }
 
     [self becomeFirstResponder];
 
-    self.selectionDragView = [[UIView alloc] init];
+    self.selectionDragView = [[[UIView alloc] init] autorelease];
     self.selectionDragView.backgroundColor = [UIColor grayColor];
     self.selectionDragView.layer.borderColor = [UIColor lightGrayColor].CGColor;
     self.selectionDragView.layer.borderWidth = 1.0f;
@@ -39,10 +39,12 @@ int iconSize = 72;
     UITapGestureRecognizer *tapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTapGesture:)];
     tapGesture.numberOfTapsRequired = 1;
     [self addGestureRecognizer:tapGesture];
+        [tapGesture release];
 
     UIPanGestureRecognizer *panGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePanGesture:)];
     panGesture.maximumNumberOfTouches = 1;
     [self addGestureRecognizer:panGesture];
+        [panGesture release];
 
     [self drawFiles];
     
@@ -103,7 +105,7 @@ int iconSize = 72;
 
     for(NSString *file in dirContents){
 
-        OSFileView *fileView = [[OSFileView alloc] initWithFile:[[OSFile alloc] initWithFile:[NSString stringWithFormat:@"/var/mobile/Desktop/%@", file]]];
+        OSFileView *fileView = [[OSFileView alloc] initWithFile:[[[OSFile alloc] initWithFile:[NSString stringWithFormat:@"/var/mobile/Desktop/%@", file]] autorelease]];
 
 
 
@@ -111,13 +113,16 @@ int iconSize = 72;
         UILongPressGestureRecognizer *panGesture = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleFilePanGesture:)];
         panGesture.minimumPressDuration = 0.25;
         [fileView addGestureRecognizer:panGesture];
+        [panGesture release];
 
         UITapGestureRecognizer *tapGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleFileTapGesture:)];
         tapGesture.numberOfTapsRequired = 1;
         [fileView addGestureRecognizer:tapGesture];
+        [tapGesture release];
 
 
         [self addSubview:fileView];
+        [fileView release];
     }
 
 }
@@ -138,6 +143,7 @@ int iconSize = 72;
     UIMenuController *menu = [UIMenuController sharedMenuController];
 
     [menu setMenuItems:[NSArray arrayWithObjects:open, nil]];
+    [open release];
     [menu setTargetRect:gesture.view.frame inView:self];
     [menu setMenuVisible:YES animated:YES];
 }
@@ -308,4 +314,8 @@ CGRect CGRectFromCGPoints(CGPoint p1, CGPoint p2){
     return CGRectMake(MIN(p1.x, p2.x), MIN(p1.y, p2.y), fabs(p1.x - p2.x), fabs(p1.y - p2.y));
 }
 
+- (void)dealloc {
+    [_selectionDragView release];
+    [super dealloc];
+}
 @end

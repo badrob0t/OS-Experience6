@@ -12,31 +12,21 @@
 
 - (void)renderInContext:(CGContextRef)ctx{
 
-	int appViewDegrees;
-
-	switch([UIApp statusBarOrientation]){
-		case UIInterfaceOrientationPortrait:
-			appViewDegrees = 0;
-			break;
-		case UIInterfaceOrientationPortraitUpsideDown:
-			appViewDegrees = 180;
-			break;
-		case UIInterfaceOrientationLandscapeLeft:
-			appViewDegrees = 90;
-			break;
-		case UIInterfaceOrientationLandscapeRight:
-			appViewDegrees = 270;
-			break;
-	}
-
-	CGImageRef image = [self.manager createIOSurfaceForFrame:CGRectMake(0, 0, self.frame.size.width, self.frame.size.height)];
-
-	CGContextSetBlendMode(ctx, kCGBlendModeCopy);
-
-	CGAffineTransform verticalFlip = CGAffineTransformMake(1, 0, 0, -1, 0, self.frame.size.height);
-    CGContextConcatCTM(ctx, verticalFlip);
-
-    CGContextDrawImage(ctx, CGRectMake(0.0, 0.0, self.frame.size.width, self.frame.size.height), image);
+    CGRect rect = (CGRect){CGPointZero, self.bounds.size};
+    if (!ctx || CGRectIsEmpty(rect)) return;
+    CGImageRef image = [self.manager createIOSurfaceForFrame:rect];
+    if (!image) return;
+    CGContextSaveGState(ctx);
+    CGContextSetBlendMode(ctx, kCGBlendModeCopy);
+    CGContextTranslateCTM(ctx, 0, rect.size.height);
+    CGContextScaleCTM(ctx, 1, -1);
+    CGContextDrawImage(ctx, rect, image);
+    CGContextRestoreGState(ctx);
+    CGImageRelease(image);
 }
 
+- (void)dealloc {
+    [_manager release];
+    [super dealloc];
+}
 @end

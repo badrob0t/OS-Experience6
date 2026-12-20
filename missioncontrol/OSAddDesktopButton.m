@@ -25,7 +25,7 @@
 	frame = CGRectApplyAffineTransform(frame, CGAffineTransformScale(CGAffineTransformIdentity, 0.15, 0.15));
 
 
-	if(![super initWithFrame:frame])
+	if (!(self = [super initWithFrame:frame]))
 		return nil;
 
 	self.alpha = 0.75;
@@ -38,7 +38,7 @@
 	self.layer.shadowPath = [UIBezierPath bezierPathWithRect:self.bounds].CGPath;
 
 
-	self.wallpaper = [[objc_getClass("SBWallpaperView") alloc] initWithOrientation:[[UIApplication sharedApplication] statusBarOrientation] variant:1];
+	self.wallpaper = [[[objc_getClass("SBWallpaperView") alloc] initWithOrientation:[[UIApplication sharedApplication] statusBarOrientation] variant:1] autorelease];
 	self.wallpaper.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 	self.wallpaper.clipsToBounds = true;
 
@@ -57,7 +57,7 @@
 	frame.size.width = frame.size.width / 2;
 	frame.origin = CGPointZero;
 
-	self.plusIcon = [[UIImageView alloc] initWithFrame:frame];
+	self.plusIcon = [[[UIImageView alloc] initWithFrame:frame] autorelease];
 
 	self.plusIcon.image = [UIImage imageWithContentsOfFile:@"/Library/Application Support/OS Experience/expose-plus.png"];
 	self.plusIcon.contentMode = UIViewContentModeCenter;
@@ -74,7 +74,7 @@
 	frame = self.frame;
 	frame.size.width = frame.size.width / 2;
 	frame.origin.x = self.frame.size.width / 2;
-	self.shadow = [[UIView alloc] initWithFrame:frame];
+	self.shadow = [[[UIView alloc] initWithFrame:frame] autorelease];
 
 	self.shadow.layer.shadowOffset = CGSizeMake(0, 0);
 	self.shadow.layer.shadowRadius = 0;
@@ -127,9 +127,9 @@
 }
 
 - (void)dealloc{
-	[self.shadow release];
-	[self.plusIcon release];
-	[self.wallpaper release];
+	[_shadow release];
+	[_plusIcon release];
+	[_wallpaper release];
 	[super dealloc];
 }
 

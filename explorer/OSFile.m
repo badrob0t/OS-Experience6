@@ -13,7 +13,7 @@
 
 
 -(id)initWithFile:(NSString *)file{
-	if(![super init]){
+	if (!(self = [super init])){
 		return nil;
 	}
 
@@ -23,6 +23,7 @@
 	BOOL isDir;
 
 	if(![fileManager fileExistsAtPath:file isDirectory:&isDir]){
+        [self release];
 		return nil;
 	}
 
@@ -30,7 +31,7 @@
 	self.path = [file stringByDeletingLastPathComponent];
 
 	UIDocumentInteractionController *documentController = [UIDocumentInteractionController interactionControllerWithURL:[NSURL fileURLWithPath:self.absolutePath]];
-	self.icon = [[documentController icons] objectAtIndex:0];
+	self.icon = [documentController.icons count] ? [documentController.icons objectAtIndex:0] : nil;
 
 
 	return self;
@@ -46,6 +47,12 @@
 
 
 
+- (void)dealloc {
+    [_filename release];
+    [_path release];
+    [_icon release];
+    [super dealloc];
+}
 @end
 
 

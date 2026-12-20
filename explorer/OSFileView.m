@@ -22,7 +22,7 @@
 
 -(id)initWithFile:(OSFile*)file_{
 
-        if(![super initWithFrame:CGRectMake(0, 0, iconSize, iconSize)]){
+        if (!(self = [super initWithFrame:CGRectMake(0, 0, iconSize, iconSize)])){
                 return nil;
         }
 
@@ -30,7 +30,7 @@
         self.file = file_;
 
 
-        self.iconView = [[UIImageView alloc] initWithFrame:[self frame]];
+        self.iconView = [[[UIImageView alloc] initWithFrame:[self frame]] autorelease];
         self.iconView.center = self.center;
         self.iconView.backgroundColor = [UIColor clearColor];
         self.iconView.image = self.file.icon;
@@ -38,7 +38,7 @@
 
         
 
-        self.fileLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, self.bounds.size.height, self.bounds.size.width + marginSize, 20.0)];
+        self.fileLabel = [[[UILabel alloc] initWithFrame:CGRectMake(0, self.bounds.size.height, self.bounds.size.width + marginSize, 20.0)] autorelease];
 
         [self.fileLabel setCenter:CGPointMake(self.center.x, 0)];
 
@@ -65,7 +65,7 @@
         [self addSubview:self.fileLabel];
 
 
-        self.selectionBackdrop = [[UIView alloc] initWithFrame:[self frame]];
+        self.selectionBackdrop = [[[UIView alloc] initWithFrame:[self frame]] autorelease];
         self.selectionBackdrop.backgroundColor = [UIColor darkGrayColor];
         self.selectionBackdrop.layer.cornerRadius = 5;
         self.selectionBackdrop.alpha = selectionAlpha;
@@ -123,4 +123,13 @@
 
 
 
+- (void)dealloc {
+    [_iconView release];
+    [_fileLabel release];
+    [_selectionBackdrop release];
+    [_file release];
+    [_holdGesture release];
+    [_panGesture release];
+    [super dealloc];
+}
 @end

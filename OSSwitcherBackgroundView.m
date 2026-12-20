@@ -11,7 +11,7 @@
 }
 
 - (id)initWithFrame:(CGRect)arg1{
-	if(![super initWithFrame:arg1])
+	if (!(self = [super initWithFrame:arg1]))
 		return nil;
 
 	self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;

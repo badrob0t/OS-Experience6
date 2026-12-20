@@ -10,14 +10,14 @@
 
 
 -(id)init{
-	if(![super initWithFrame:[[UIScreen mainScreen] bounds]]){
+	if (!(self = [super initWithFrame:[[UIScreen mainScreen] bounds]])){
 		return nil;
 	}
 
 	self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
 
-	self.wallpaperView = [[objc_getClass("SBWallpaperView") alloc] initWithOrientation:[[UIApplication sharedApplication] statusBarOrientation] variant:1];
+	self.wallpaperView = [[[objc_getClass("SBWallpaperView") alloc] initWithOrientation:[[UIApplication sharedApplication] statusBarOrientation] variant:1] autorelease];
 	self.wallpaperView.image = [self.wallpaperView.image stackBlur:50.0];
 	[self addSubview:self.wallpaperView];
 
@@ -30,7 +30,7 @@
 	statusBarFrame.size.width = self.bounds.size.width;
 	statusBarFrame.size.height = 20;
 
-	self.statusBar = [[objc_getClass("SBFakeStatusBarView") alloc] initWithFrame:statusBarFrame];
+	self.statusBar = [[[objc_getClass("SBFakeStatusBarView") alloc] initWithFrame:statusBarFrame] autorelease];
 	self.statusBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[self.statusBar requestStyle:3];
 	[self addSubview:self.statusBar];
@@ -48,8 +48,9 @@
 }
 
 -(void)dealloc{
-	[self.statusBar release];
-	[self.wallpaperView release];
+	[_contentView release];
+    [_statusBar release];
+	[_wallpaperView release];
 	[super dealloc];
 }
 

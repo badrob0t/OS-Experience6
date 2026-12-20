@@ -21,7 +21,7 @@
 @synthesize switcherBackgroundView = _switcherBackgroundView;
 @synthesize pinchInGesture = _pinchInGesture;
 @synthesize pinchOutGesture = _pinchOutGesture;
-@synthesize tempView = _tempView;
+
 
 
 + (id)sharedInstance{
@@ -37,15 +37,15 @@
 
 
 - (id)init{
-    if(![super init])
+    if (!(self = [super init]))
         return nil;
 
-    self.pinchInGesture = [[OSPinchGestureRecognizer alloc] initWithTarget:self action:@selector(handlePinchGesture:)];
+    self.pinchInGesture = [[[OSPinchGestureRecognizer alloc] initWithTarget:self action:@selector(handlePinchGesture:)] autorelease];
     self.pinchInGesture.minimumNumberOfTouches = 5;
     self.pinchInGesture.type = OSPinchGestureRecognizerTypeInwards;
 
 
-    self.pinchOutGesture = [[OSPinchGestureRecognizer alloc] initWithTarget:self action:@selector(handlePinchGesture:)];
+    self.pinchOutGesture = [[[OSPinchGestureRecognizer alloc] initWithTarget:self action:@selector(handlePinchGesture:)] autorelease];
     self.pinchOutGesture.minimumNumberOfTouches = 5;
     self.pinchOutGesture.type = OSPinchGestureRecognizerTypeOutwards;
 
@@ -100,15 +100,17 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
     [self oseReadDock];
 }
 
+- (BOOL)oseUsesAutomaticDock { return self.oseAuto && self.dock; }
+
 - (void)setDockPercentage:(float)percentage{
     if (self.oseAuto && self.dock) {
         OSEDockMode mode=OSEMode(1,self.launchpadActive || self.missionControlActive,self.slider.currentPane.showsDock,self.oseRevealed);
-        self.oseEdge.hidden=(mode!=OSEHidden);
+        if (self.oseEdge.hidden != (mode!=OSEHidden)) self.oseEdge.hidden=(mode!=OSEHidden);
         if(mode!=OSERevealed) self.oseRevealed=NO;
         if(self.dock.superview!=self.view) return;
         CGRect r=self.dock.frame;
         r.origin.y=CGRectGetHeight(self.view.bounds) - ((mode==OSEOverview || mode==OSERevealed) ? r.size.height : -6);
-        self.dock.frame=r;
+        if (!CGRectEqualToRect(self.dock.frame,r)) self.dock.frame=r;
         return;
     }
 
@@ -148,8 +150,16 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
     }
 }
 
+- (void)oseClearPreviews {
+    if (self.missionControlActive) return;
+    for (OSPaneThumbnail *thumb in [[[OSThumbnailView sharedInstance] wrapperView] subviews]) {
+        if ([thumb isKindOfClass:[OSPaneThumbnail class]]) thumb.imageView.image = nil;
+    }
+}
+
 - (void)oseRefresh {
     if (!self.missionControlIsActive || !OSEValue(@"LIVE_PREVIEWS",0,0,1)) return;
+    if (self.launchpadActive || [[objc_getClass("SBAwayController") sharedAwayController] isLocked]) return;
     for (OSPaneThumbnail *t in [[[OSThumbnailView sharedInstance] wrapperView] subviews]) {
         if ([t isKindOfClass:[OSPaneThumbnail class]] && [t.pane isKindOfClass:[OSAppPane class]]) {
             @autoreleasepool { [t updateImageAnimated:NO]; }
@@ -158,16 +168,17 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
     [self performSelector:@selector(oseRefresh) withObject:nil afterDelay:1.0];
 }
 - (void)setMissionControlActive:(BOOL)active animated:(BOOL)animated{
+    if (self.missionControlAnimating || active == self.missionControlActive) return;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(oseRefresh) object:nil];
     if(active && OSEValue(@"LIVE_PREVIEWS",0,0,1))
         [self performSelector:@selector(oseRefresh) withObject:nil afterDelay:1.0];
 
     if(active){
 
-        //self.tempView.frame = [self missionControlWindowConstraints]; //(Visualize missionControlWindowConstraints)
+
 
         for(OSPaneThumbnail *thumbnail in [[[OSThumbnailView sharedInstance] wrapperView] subviews]){
-            if ([thumbnail isKindOfClass:[OSPaneThumbnail class]]) [thumbnail updateImage];
+            if ([thumbnail isKindOfClass:[OSPaneThumbnail class]]) [thumbnail updateImageAnimated:NO];
         }
         [[UIApplication sharedApplication] setStatusBarHidden:true withAnimation:true];
 
@@ -275,6 +286,7 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
                 }
                 self.switcherBackgroundView.hidden = true;
                 [[OSThumbnailView sharedInstance] setHidden:true];
+            [self oseClearPreviews];
                 self.missionControlAnimating = false;
             }];
 
@@ -306,6 +318,7 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 
             self.switcherBackgroundView.hidden = true;
             [[OSThumbnailView sharedInstance] setHidden:true];
+            [self oseClearPreviews];
         }
 
 
@@ -345,9 +358,9 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 
 
 -(void)loadView{
-	self.view = [[UIView alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+	self.view = [[[UIView alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
 
-    self.switcherBackgroundView = [[OSSwitcherBackgroundView alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+    self.switcherBackgroundView = [[[OSSwitcherBackgroundView alloc] initWithFrame:[[UIScreen mainScreen] bounds]] autorelease];
     self.switcherBackgroundView.hidden = true;
     [self.view addSubview:self.switcherBackgroundView];
 
@@ -368,7 +381,7 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
     [self.view addGestureRecognizer:self.pinchOutGesture];
 
 
-	self.iconContentView = [[OSIconContentView alloc] init];
+	self.iconContentView = [[[OSIconContentView alloc] init] autorelease];
 	self.iconContentView.alpha = 0.0f;
 
 
@@ -387,12 +400,6 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 	dockFrame.origin.y = [[UIScreen mainScreen] bounds].size.height - dockFrame.size.height;
 	[self.dock setFrame:dockFrame];
 	[self.view addSubview:self.dock];
-
-
-    self.tempView = [[UIView alloc] init];
-    self.tempView.backgroundColor = [UIColor greenColor];
-    self.tempView.alpha = 0.25;
-    [self.view insertSubview:self.tempView belowSubview:[OSSlider sharedInstance]]; //(Visualize missionControlWindowConstraints)
 
 
     self.missionControlAnimating = false;
@@ -553,11 +560,12 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 -(void)dealloc{
     CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(),self,CFSTR("com.eswick.osexperience.dock"),NULL);
     [_oseEdge release];
-    [self.view release];
-    [self.iconContentView release];
-    [self.switcherBackgroundView release];
-    [self.pinchInGesture release];
-    [self.pinchOutGesture release];
+    [_slider release];
+    [_dock release];
+    [_iconContentView release];
+    [_switcherBackgroundView release];
+    [_pinchInGesture release];
+    [_pinchOutGesture release];
     [super dealloc];
 }
 

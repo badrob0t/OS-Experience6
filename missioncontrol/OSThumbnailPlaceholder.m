@@ -18,7 +18,7 @@
 
 	frame = CGRectApplyAffineTransform(frame, CGAffineTransformScale(CGAffineTransformIdentity, 0.15, 0.15));
 
-	if(![super initWithFrame:frame])
+	if (!(self = [super initWithFrame:frame]))
 		return nil;
 
 	self.pane = pane;

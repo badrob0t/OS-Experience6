@@ -22,7 +22,7 @@
 
 
 -(id)init{
-	if(![super initWithFrame:[[UIScreen mainScreen] bounds]]){
+	if (!(self = [super initWithFrame:[[UIScreen mainScreen] bounds]])){
 		return nil;
 	}
 

@@ -84,7 +84,7 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 	%orig;
 
 
-	int degrees;
+	int degrees = 0;
 
 	switch(arg2){
 		case UIInterfaceOrientationPortrait:
@@ -173,8 +173,10 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 	}
 
 	GSEventRef event = [arg1 _gsEvent];
+    if (!event) { %orig; return; }
+    const int eventType = GSEventGetType(event);
 
-	if(GSEventGetType(event) == kGSEventDeviceOrientationChanged){
+	if(eventType == kGSEventDeviceOrientationChanged){
 		for(OSAppPane *appPane in [[OSPaneModel sharedInstance] panes]){
 			if(![appPane isKindOfClass:[OSAppPane class]])
 				continue;
@@ -183,7 +185,7 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 		}
 	}
 
-	if(GSEventGetType(event) == kGSEventKeyUp || GSEventGetType(event) == kGSEventKeyDown){
+	if(eventType == kGSEventKeyUp || eventType == kGSEventKeyDown){
 		if([[[OSSlider sharedInstance] currentPane] isKindOfClass:[OSAppPane class]] && ![[OSViewController sharedInstance] launchpadIsActive]){
 			const GSEventRecord* record = _GSEventGetGSEventRecord(event);
 			GSSendEvent(record, (mach_port_t)[[(OSAppPane*)[[OSSlider sharedInstance] currentPane] application] eventPort]);
@@ -238,21 +240,21 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 
 - (void)extractHandMotionForActiveTouches:(SBGestureRecognizerTouchData *)arg1 count:(unsigned int)arg2 centroid:(struct CGPoint)arg3{
 
-	if(arg2 < 4 && arg1[0].type == 0){
-		for(OSDesktopPane *pane in [[OSPaneModel sharedInstance] panes]){
-			if(![pane isKindOfClass:[OSDesktopPane class]])
-				continue;
-			for(OSAppWindow *appWindow in pane.subviews){
-				if(![appWindow isKindOfClass:[OSAppWindow class]])
-					continue;
-				CGPoint point = [[[OSViewController sharedInstance] view] convertPoint:arg1[0].location toView:appWindow];
-				if([appWindow pointInside:point withEvent:nil]){
-					[pane bringSubviewToFront:appWindow];
-					[pane setActiveWindow:appWindow];
-				}
-			}
-		}
-	}
+    if (arg1 && arg2 > 0 && arg2 < 4 && arg1[0].type == 0) {
+        OSViewController *controller = [OSViewController sharedInstance];
+        OSDesktopPane *pane = (OSDesktopPane *)controller.slider.currentPane;
+        if (!controller.launchpadActive && !controller.missionControlActive &&
+            [pane isKindOfClass:[OSDesktopPane class]] && pane.windows.count) {
+            CGPoint point = [controller.view convertPoint:arg1[0].location toView:pane];
+            for (OSAppWindow *window in [pane.subviews reverseObjectEnumerator]) {
+                if (![window isKindOfClass:[OSAppWindow class]] || window.hidden) continue;
+                if (![window pointInside:[pane convertPoint:point toView:window] withEvent:nil]) continue;
+                if (pane.subviews.lastObject != window) [pane bringSubviewToFront:window];
+                pane.activeWindow = window;
+                break;
+            }
+        }
+    }
 
 	%orig;
 }
@@ -311,8 +313,10 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 				if(![window isKindOfClass:[OSAppWindow class]])
 					continue;
 				if(window.application == self){
-					[desktop.windows removeObject:window];
+					if (desktop.activeWindow == window) desktop.activeWindow = nil;
+                    [desktop.windows removeObject:window];
 					[window removeFromSuperview];
+                    break;
 				}
 			}
 
@@ -349,7 +353,7 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 	NSArray *objects = [NSArray arrayWithObjects:[self displayIdentifier], [NSNumber numberWithBool:false], nil];
 	NSDictionary *dictionary = [NSDictionary dictionaryWithObjects:objects forKeys:keys];
 
-	[messagingCenter sendMessageAndReceiveReplyName:@"setApplicationPerformOriginals" userInfo:dictionary];
+	[messagingCenter sendMessageName:@"setApplicationPerformOriginals" userInfo:dictionary];
 
 
 	%orig;
@@ -409,7 +413,7 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 	if(!found){
 		OSAppPane *appPane = [[OSAppPane alloc] initWithDisplayIdentifier:[self bundleIdentifier]];
 
-		int appViewDegrees;
+		int appViewDegrees = 0;
 
 		switch([UIApp statusBarOrientation]){
 			case UIInterfaceOrientationPortrait:
@@ -462,7 +466,7 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 	NSArray *objects = [NSArray arrayWithObjects:[self displayIdentifier], [NSNumber numberWithBool:true], nil];
 	NSDictionary *dictionary = [NSDictionary dictionaryWithObjects:objects forKeys:keys];
 
-	[messagingCenter sendMessageAndReceiveReplyName:@"setApplicationPerformOriginals" userInfo:dictionary];
+	[messagingCenter sendMessageName:@"setApplicationPerformOriginals" userInfo:dictionary];
 
 
 	BKSTerminateApplicationForReasonAndReportWithDescription([self bundleIdentifier], 3, 0, 0);
@@ -727,7 +731,7 @@ static BOOL OSGestureInProgress = false;
 %hook CAWindowServerDisplay
 
 - (unsigned int)contextIdAtPosition:(CGPoint)arg1{
-	if(OSGestureInProgress || missionControlActive){
+	if(springBoardContext && (OSGestureInProgress || missionControlActive)){
 		return springBoardContext;
 	}else{
 		return %orig;
@@ -737,10 +741,12 @@ static BOOL OSGestureInProgress = false;
 
 static IOHIDEventSystemCallback eventCallback = NULL;
 
-void resetTouches(void* target, void* refcon, IOHIDServiceRef service, IOHIDEventRef event){
+BOOL resetTouches(void* target, void* refcon, IOHIDServiceRef service, IOHIDEventRef event){
 	IOHIDEventRef eventNegator = IOHIDEventCreateCopy(kCFAllocatorDefault, event);
 
-	CFArrayRef children = IOHIDEventGetChildren(eventNegator);
+	if (!eventNegator) return NO;
+    CFArrayRef children = IOHIDEventGetChildren(eventNegator);
+    if (!children) { CFRelease(eventNegator); return NO; }
 
 	for(int i = 0; i < CFArrayGetCount(children); i++){
 		IOHIDEventSetIntegerValue((IOHIDEventRef)CFArrayGetValueAtIndex(children, i), kIOHIDEventFieldDigitizerTouch, 0);
@@ -759,26 +765,30 @@ void resetTouches(void* target, void* refcon, IOHIDServiceRef service, IOHIDEven
 	eventCallback(target, refcon, service, eventNegator);
 
 	CFRelease(eventNegator);
+    return YES;
 }
 
 void handle_event (void* target, void* refcon, IOHIDServiceRef service, IOHIDEventRef event) {
 	if(IOHIDEventGetType(event) == kIOHIDEventTypeDigitizer){
 		CFArrayRef children = IOHIDEventGetChildren(event);
+        if (!children) {
+            eventCallback(target, refcon, service, event);
+            return;
+        }
 		
 		int count = 0;
 
 		for(int i = 0; i < CFArrayGetCount(children); i++){
 			int value = IOHIDEventGetIntegerValue((IOHIDEventRef)CFArrayGetValueAtIndex(children, i), kIOHIDEventFieldDigitizerTouch);
-			if(value == 1)
-				count++;
+			if(value == 1 && ++count == 4) break;
 		}
 
 		if(count >= 4){
-			if(!OSGestureInProgress == true){
+			if(!OSGestureInProgress){
 				OSGestureInProgress = true;
 				[[[%c(BKWorkspaceServerManager) sharedInstance] currentWorkspace] cancelAllTouches];
-				resetTouches(target, refcon, service, event);
-				return;
+				if (resetTouches(target, refcon, service, event)) return;
+                OSGestureInProgress = NO;
 			}
 		}else if(count == 0){
 			OSGestureInProgress = false;
@@ -788,7 +798,9 @@ void handle_event (void* target, void* refcon, IOHIDServiceRef service, IOHIDEve
 }
 
 MSHook(Boolean, IOHIDEventSystemOpen, IOHIDEventSystemRef system, IOHIDEventSystemCallback callback, void* target, void* refcon, void* unused){
-	eventCallback = callback;
+	if (!callback || (eventCallback && eventCallback != callback))
+        return _IOHIDEventSystemOpen(system, callback, target, refcon, unused);
+    eventCallback = callback;
 	return _IOHIDEventSystemOpen(system, handle_event, target, refcon, unused);
 }
 
@@ -829,7 +841,9 @@ static BOOL networkActivity;
 - (void)setNetworkActivityIndicatorVisible:(BOOL)arg1{
 	networkActivity = arg1;
 
-	UIStatusBarData data = *[UIStatusBarServer getStatusBarData];
+	UIStatusBarData *current = [UIStatusBarServer getStatusBarData];
+    if (!current) { %orig; return; }
+    UIStatusBarData data = *current;
 	data.itemIsEnabled[22] = arg1;
 	[[UIApp statusBar] forceUpdateToData:&data animated:true];
 }
@@ -838,7 +852,7 @@ static BOOL networkActivity;
 
 %hook UIStatusBar
 - (void)statusBarServer:(id)arg1 didReceiveStatusBarData:(UIStatusBarData *)arg2 withActions:(int)arg3{
-	arg2->itemIsEnabled[22] = networkActivity;
+	if (arg2) arg2->itemIsEnabled[22] = networkActivity;
 	%orig;
 }
 %end
@@ -848,7 +862,11 @@ static BOOL networkActivity;
 
 __attribute__((constructor))
 static void initialize() {
-    @autoreleasepool { if (!OSEValue(@"ENABLED",1,0,1)) return; }
+    @autoreleasepool {
+        // Leave Cydia's status bar and input handling to UIKit.
+        if ([[NSBundle mainBundle].bundleIdentifier isEqualToString:@"com.saurik.Cydia"] ||
+            !OSEValue(@"ENABLED",1,0,1)) return;
+    }
 	if([[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"com.apple.backboardd"]){
 		%init(Backboard);
 		MSHookFunction(&IOHIDEventSystemOpen, MSHake(IOHIDEventSystemOpen));

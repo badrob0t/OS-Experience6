@@ -36,17 +36,17 @@
 
 	frame.size.height = frame.size.height / 4;
 
-	if(![super initWithFrame:frame])
+	if (!(self = [super initWithFrame:frame]))
 		return nil;
 
 	self.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	self.hidden = true;
 
 
-	self.wrapperView = [[OSThumbnailWrapper alloc] init];
+	self.wrapperView = [[[OSThumbnailWrapper alloc] init] autorelease];
 	[self addSubview:self.wrapperView];
 
-	self.addDesktopButton = [[OSAddDesktopButton alloc] init];
+	self.addDesktopButton = [[[OSAddDesktopButton alloc] init] autorelease];
 	self.addDesktopButton.delegate = self;
 
 	CGPoint center = self.addDesktopButton.center;
@@ -164,7 +164,7 @@
 }
 
 - (void)removePane:(OSPane*)pane animated:(BOOL)animated{
-	OSPaneThumbnail *thumbnail;
+	OSPaneThumbnail *thumbnail = nil;
 
 	for(OSPaneThumbnail *view in self.wrapperView.subviews){
 		if(view.pane == pane)
@@ -440,8 +440,8 @@
 
 
 - (void)dealloc{
-	[self.wrapperView release];
-	[self.addDesktopButton release];
+	[_wrapperView release];
+	[_addDesktopButton release];
 	[super dealloc];
 }
 

@@ -47,62 +47,34 @@ inline static void zeroClearInt(int* p, size_t count) { memset(p, 0, sizeof(int)
 // http://incubator.quasimondo.com/processing/fast_blur_deluxe.php
 // by  Mario Klingemann
 
-- (UIImage*) stackBlur:(NSUInteger)inradius
-{	
-	if (inradius < 1){
-		return self;
-	}
-    // Suggestion xidew to prevent crash if size is null
-	if (CGSizeEqualToSize(self.size, CGSizeZero)) {
-        return self;
-    }
-
-    //	return [other applyBlendFilter:filterOverlay  other:self context:nil];
-	// First get the image into your data buffer
-    CGImageRef inImage = self.CGImage;
-    int nbPerCompt = CGImageGetBitsPerPixel(inImage);
-    if(nbPerCompt != 32){
-        UIImage *tmpImage = [self normalize];
-        inImage = tmpImage.CGImage;
-    }
-    CFDataRef dataRef = CGDataProviderCopyData(CGImageGetDataProvider(inImage));
-    CFMutableDataRef m_DataRef = CFDataCreateMutableCopy(0, 0, dataRef);
-    CFRelease(dataRef);    
-    UInt8 * m_PixelBuf=malloc(CFDataGetLength(m_DataRef));
-    CFDataGetBytes(m_DataRef,
-                   CFRangeMake(0,CFDataGetLength(m_DataRef)) ,
-                   m_PixelBuf);
-	
-	CGContextRef ctx = CGBitmapContextCreate(m_PixelBuf,  
-											 CGImageGetWidth(inImage),  
-											 CGImageGetHeight(inImage),  
-											 CGImageGetBitsPerComponent(inImage),
-											 CGImageGetBytesPerRow(inImage),  
-											 CGImageGetColorSpace(inImage),  
-											 CGImageGetBitmapInfo(inImage) 
-											 );
-	
-    // Apply stack blur
-    const int imageWidth  = CGImageGetWidth(inImage);
-	const int imageHeight = CGImageGetHeight(inImage);
-    [self.class applyStackBlurToBuffer:m_PixelBuf
-                                 width:imageWidth
-                                height:imageHeight
-                            withRadius:inradius];
-    
-    // Make new image
-	CGImageRef imageRef = CGBitmapContextCreateImage(ctx);
-	CGContextRelease(ctx);	
-	
-	UIImage *finalImage = [UIImage imageWithCGImage:imageRef];
-	CGImageRelease(imageRef);	
-	CFRelease(m_DataRef);
-    free(m_PixelBuf);
-	return finalImage;
+- (UIImage *)stackBlur:(NSUInteger)radius {
+    CGImageRef input = self.CGImage;
+    if (!radius || !input) return self;
+    size_t w = CGImageGetWidth(input), h = CGImageGetHeight(input);
+    if (!w || !h) return self;
+    // Only the permanently blurred Launchpad backdrop uses this path.
+    CGFloat scale = MIN(1.0, 512.0 / MAX(w, h));
+    size_t width = MAX(1, lround(w * scale)), height = MAX(1, lround(h * scale));
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    if (!rgb) return self;
+    CGContextRef ctx = CGBitmapContextCreate(NULL, width, height, 8, width * 4,
+        rgb, kCGBitmapByteOrder32Big | kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(rgb);
+    if (!ctx) return self;
+    CGContextSetInterpolationQuality(ctx, kCGInterpolationMedium);
+    CGContextDrawImage(ctx, CGRectMake(0, 0, width, height), input);
+    [self.class applyStackBlurToBuffer:CGBitmapContextGetData(ctx) width:width height:height
+        withRadius:MAX(1, lround(radius * scale))];
+    CGImageRef result = CGBitmapContextCreateImage(ctx);
+    CGContextRelease(ctx);
+    if (!result) return self;
+    UIImage *image = [UIImage imageWithCGImage:result scale:scale orientation:UIImageOrientationUp];
+    CGImageRelease(result);
+    return image ?: self;
 }
 
-
 + (void) applyStackBlurToBuffer:(UInt8*)targetBuffer width:(const int)w height:(const int)h withRadius:(NSUInteger)inradius {
+    if (!targetBuffer || w <= 0 || h <= 0 || inradius > 128 || !inradius) return;
     // Constants
 	const int radius = inradius; // Transform unsigned into signed for further operations
 	const int wm = w - 1;
@@ -119,16 +91,14 @@ inline static void zeroClearInt(int* p, size_t count) { memset(p, 0, sizeof(int)
 	int vmin[MAX(w,h)];
 	zeroClearInt(vmin, MAX(w,h));
 
-    // Large buffers
-	int *r = malloc(wh*sizeof(int));
-	int *g = malloc(wh*sizeof(int));
-	int *b = malloc(wh*sizeof(int));
-	zeroClearInt(r, wh);
-	zeroClearInt(g, wh);
-	zeroClearInt(b, wh);
-
+    // Each horizontal pass result and each lookup fits in one byte.
+    UInt8 *r = malloc(wh), *g = malloc(wh), *b = malloc(wh);
     const size_t dvcount = 256 * divsum;
-    int *dv = malloc(sizeof(int) * dvcount);
+    UInt8 *dv = malloc(dvcount);
+    if (!r || !g || !b || !dv) {
+        free(r); free(g); free(b); free(dv);
+        return;
+    }
 	for (int i = 0;(size_t)i < dvcount;i++) {
 		dv[i] = (i / divsum);
 	}

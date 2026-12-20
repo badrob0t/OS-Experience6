@@ -16,19 +16,19 @@
 
 
 -(id)init{
-	if(![super initWithName:@"Desktop" thumbnail:nil]){
+	if (!(self = [super initWithName:@"Desktop" thumbnail:nil])){
 		return nil;
 	}
 
 	self.backgroundColor = [UIColor clearColor];
 	self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
-	self.wallpaperView = [[objc_getClass("SBWallpaperView") alloc] initWithOrientation:[[UIApplication sharedApplication] statusBarOrientation] variant:1];
+	self.wallpaperView = [[[objc_getClass("SBWallpaperView") alloc] initWithOrientation:[[UIApplication sharedApplication] statusBarOrientation] variant:1] autorelease];
 	self.wallpaperView.clipsToBounds = true;
 	[self.wallpaperView setGradientAlpha:0.0];
 	[self addSubview:self.wallpaperView];
 
-	self.gridView = [[OSFileGridView alloc] initWithDirectory:@"/var/mobile/Desktop" frame:[[UIScreen mainScreen] applicationFrame]];
+	self.gridView = [[[OSFileGridView alloc] initWithDirectory:@"/var/mobile/Desktop" frame:[[UIScreen mainScreen] applicationFrame]] autorelease];
 	[self addSubview:self.gridView];
 
 
@@ -36,20 +36,20 @@
 	statusBarFrame.size.width = self.bounds.size.width;
 	statusBarFrame.size.height = 20;
 
-	self.statusBar = [[objc_getClass("SBFakeStatusBarView") alloc] initWithFrame:statusBarFrame];
+	self.statusBar = [[[objc_getClass("SBFakeStatusBarView") alloc] initWithFrame:statusBarFrame] autorelease];
 	self.statusBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 	[self.statusBar requestStyle:1];
 	[self addSubview:self.statusBar];
 	
-	self.windows = [[NSMutableArray alloc] init];
-	self.snapIndicator = [[UIView alloc] init];
+	self.windows = [[[NSMutableArray alloc] init] autorelease];
+	_snapIndicator = [[UIView alloc] init];
 	self.snapIndicator.backgroundColor = [UIColor grayColor];
 	self.snapIndicator.alpha = 0.5;
 	self.snapIndicator.layer.borderColor = [[UIColor whiteColor] CGColor];
 	self.snapIndicator.layer.borderWidth = 1;
 	self.snapIndicator.hidden = true;
 	[self addSubview:self.snapIndicator];
-	[self.snapIndicator release];
+
 
 	return self;
 }
@@ -67,7 +67,7 @@
 }
 
 - (OSWindow*)activeWindow{
-	if(![self.subviews containsObject:_activeWindow])
+	if (!_activeWindow || [self.windows indexOfObjectIdenticalTo:_activeWindow] == NSNotFound || _activeWindow.superview != self)
 		return nil;
 	return _activeWindow;
 }
@@ -283,6 +283,7 @@
 		window.frame = frame;
 
 		[[OSSlider sharedInstance] addSubview:window];
+        [window setOverviewDragEnabled:YES];
 	}
 }
 
@@ -291,7 +292,8 @@
 		if(![window isKindOfClass:[OSWindow class]])
 			continue;
 		
-		window.transform = CGAffineTransformScale(CGAffineTransformIdentity, 1, 1);
+		[window setOverviewDragEnabled:NO];
+        window.transform = CGAffineTransformScale(CGAffineTransformIdentity, 1, 1);
 		
 		CGRect frame = window.frame;
 		frame.origin = [self convertPoint:window.originInDesktop toView:[self superview]];
@@ -351,11 +353,11 @@
 }
 
 -(void)dealloc{
-	[self.snapIndicator release];
-	[self.wallpaperView release];
-	[self.gridView release];
-	[self.statusBar release];
-	[self.windows release];
+	[_snapIndicator release];
+	[_wallpaperView release];
+	[_gridView release];
+	[_statusBar release];
+	[_windows release];
 
 	[super dealloc];
 }

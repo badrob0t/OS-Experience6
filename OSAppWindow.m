@@ -17,7 +17,7 @@
 		windowFrame.size.height = width;
 	}
 
-	if(![super initWithFrame:windowFrame title:application.displayName])
+	if (!(self = [super initWithFrame:windowFrame title:application.displayName]))
 		return nil;
 
 	self.backgroundColor = [UIColor blackColor];
@@ -141,7 +141,7 @@
 
   	[UIView animateWithDuration:OSESpeed() delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
 
-  		int appViewDegrees;
+        int appViewDegrees = 0;
 
 		switch([UIApp statusBarOrientation]){
 			case UIInterfaceOrientationPortrait:
@@ -182,7 +182,9 @@
 		[appPane sendSubviewToBack:self.appView];
 		[appPane release];
 		[self.windowBar removeFromSuperview];
-		[[(OSDesktopPane*)[self superview] windows] removeObject:self];
+		OSDesktopPane *desktop = [[OSPaneModel sharedInstance] desktopPaneContainingWindow:self];
+        if (desktop.activeWindow == self) desktop.activeWindow = nil;
+        [desktop.windows removeObject:self];
 		[self removeFromSuperview];
   	}];
 
@@ -194,7 +196,7 @@
 	if(![self.subviews containsObject:self.appView])
 		return;
 
-	int appViewDegrees;
+	int appViewDegrees = 0;
 
 	switch([self.application statusBarOrientation]){
 		case UIInterfaceOrientationPortrait:
@@ -231,4 +233,9 @@
 }
 
 
+- (void)dealloc {
+    [_application release];
+    [_appView release];
+    [super dealloc];
+}
 @end
