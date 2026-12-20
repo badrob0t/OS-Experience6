@@ -26,6 +26,24 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
+			<string>На рабочем столе проведите одним пальцем от нижнего края вверх. Dock появится на 3 секунды. В Launchpad и Mission Control он виден постоянно.</string>
+			<key>label</key>
+			<string>Dock</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>get</key>
+			<string>getAutoDock:</string>
+			<key>label</key>
+			<string>Автоматически скрывать Dock</string>
+			<key>set</key>
+			<string>setAutoDock:forSpecifier:</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
 			<string>Снимки полноэкранных приложений обновляются раз в секунду, пока открыт обзор. Для экономии памяти отключите обновление.</string>
 			<key>label</key>
 			<string>Mission Control</string>

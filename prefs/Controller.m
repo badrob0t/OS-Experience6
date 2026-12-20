@@ -34,6 +34,11 @@
 - (void)setLivePreviews:(NSNumber *)v forSpecifier:(id)s {[self save:v key:@"LIVE_PREVIEWS"];}
 - (id)getAppTransitionSpeed:(id)s {return @(OSESpeed());}
 - (void)setAppTransitionSpeed:(NSNumber *)v forSpecifier:(id)s {[self save:v key:@"SCROLL_TO_PANE_DURATION"];}
+- (id)getAutoDock:(id)s {return @(OSEValue(@"AUTO_HIDE_DOCK",1,0,1)!=0);}
+- (void)setAutoDock:(NSNumber *)v forSpecifier:(id)s {
+    if([self save:v key:@"AUTO_HIDE_DOCK"])
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),CFSTR("com.eswick.osexperience.dock"),NULL,NULL,YES);
+}
 - (id)getSnap:(id)s {return @(OSEValue(@"SNAP",1,0,1)!=0);}
 - (void)setSnap:(NSNumber *)v forSpecifier:(id)s {[self save:v key:@"SNAP"];}
 - (id)getMargin:(id)s {return @(OSEValue(@"SNAP_MARGIN",20,5,60));}

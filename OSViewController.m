@@ -5,6 +5,11 @@
 
 
 
+#import "DockPolicy.h"
+@interface OSViewController ()
+@property(nonatomic,assign) BOOL oseAuto, oseRevealed;
+@property(nonatomic,retain) UIView *oseEdge;
+@end
 @implementation OSViewController
 @synthesize slider = _slider;
 @synthesize dock = _dock;
@@ -48,7 +53,65 @@
 }
 
 
+static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStringRef name,const void *object,CFDictionaryRef info) {
+    [(OSViewController *)observer performSelectorOnMainThread:@selector(oseReadDock) withObject:nil waitUntilDone:NO];
+}
+
+- (void)oseReadDock {
+    self.oseAuto = OSEValue(@"AUTO_HIDE_DOCK",1,0,1)!=0;
+    self.oseRevealed = NO;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(oseDismiss) object:nil];
+    self.oseEdge.hidden=YES;
+    [self.slider updateDockPosition];
+}
+
+- (void)oseDismiss {
+    self.oseRevealed=NO;
+    [UIView animateWithDuration:0.23 delay:0 options:UIViewAnimationOptionBeginFromCurrentState|UIViewAnimationOptionCurveEaseIn
+        animations:^{ [self.slider updateDockPosition]; } completion:nil];
+}
+
+- (void)oseSwipe:(UIPanGestureRecognizer *)pan {
+    if (pan.state!=UIGestureRecognizerStateEnded || !self.oseAuto || self.launchpadActive || self.missionControlActive || !self.slider.currentPane.showsDock) return;
+    CGPoint delta=[pan translationInView:self.view];
+    if(!OSEUp(delta.x,delta.y)) return;
+    self.oseRevealed=YES;
+    [self.view bringSubviewToFront:self.dock];
+    [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionBeginFromCurrentState|UIViewAnimationOptionCurveEaseOut
+        animations:^{ [self setDockPercentage:0]; } completion:nil];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(oseDismiss) object:nil];
+    [self performSelector:@selector(oseDismiss) withObject:nil afterDelay:3.0];
+}
+
+- (void)oseInstallDock {
+    CGRect b=self.view.bounds;
+    UIView *edge=[[UIView alloc] initWithFrame:CGRectMake(0,b.size.height-12,b.size.width,12)];
+    edge.backgroundColor=[UIColor clearColor];
+    edge.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleTopMargin;
+    edge.hidden=YES;
+    UIPanGestureRecognizer *pan=[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(oseSwipe:)];
+    pan.maximumNumberOfTouches=1;
+    [edge addGestureRecognizer:pan];
+    [pan release];
+    self.oseEdge=edge;
+    [self.view addSubview:edge];
+    [edge release];
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),self,OSEPrefsChanged,CFSTR("com.eswick.osexperience.dock"),NULL,CFNotificationSuspensionBehaviorDeliverImmediately);
+    [self oseReadDock];
+}
+
 - (void)setDockPercentage:(float)percentage{
+    if (self.oseAuto && self.dock) {
+        OSEDockMode mode=OSEMode(1,self.launchpadActive || self.missionControlActive,self.slider.currentPane.showsDock,self.oseRevealed);
+        self.oseEdge.hidden=(mode!=OSEHidden);
+        if(mode!=OSERevealed) self.oseRevealed=NO;
+        if(self.dock.superview!=self.view) return;
+        CGRect r=self.dock.frame;
+        r.origin.y=CGRectGetHeight(self.view.bounds) - ((mode==OSEOverview || mode==OSERevealed) ? r.size.height : -6);
+        self.dock.frame=r;
+        return;
+    }
+
 
     if((self.launchpadIsActive && !self.launchpadIsAnimating) || (self.missionControlIsActive && !self.missionControlIsAnimating))
         return;
@@ -334,6 +397,7 @@
 
     self.missionControlAnimating = false;
     self.missionControlActive = false;
+    [self oseInstallDock];
 
 }
 
@@ -433,9 +497,9 @@
 
 
     	}else{
+            self.launchpadActive = true;
             [self setDockPercentage:0.0];
-    		self.iconContentView.alpha = 1.0f;
-    		self.launchpadActive = true;
+            self.iconContentView.alpha = 1.0f;
             [[[objc_getClass("SBIconController") sharedInstance] contentView] addSubview:[[OSViewController sharedInstance] dock]];
 
    
@@ -471,8 +535,8 @@
     	}else{
     		self.iconContentView.alpha = 0.0f;
     		self.launchpadActive = false;
-            [[OSSlider sharedInstance] updateDockPosition];
-            [[[OSViewController sharedInstance] view] addSubview:[[OSViewController sharedInstance] dock]];
+            [self.view addSubview:self.dock];
+            [self.slider updateDockPosition];
     	}
 
 	}
@@ -487,6 +551,8 @@
 
 
 -(void)dealloc{
+    CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(),self,CFSTR("com.eswick.osexperience.dock"),NULL);
+    [_oseEdge release];
     [self.view release];
     [self.iconContentView release];
     [self.switcherBackgroundView release];
