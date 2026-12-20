@@ -29,3 +29,9 @@ static inline float sideProgress(float y,float bottom,float hidden){
     if(!isfinite(y) || !(bottom>hidden))return 1;
     return fmaxf(0,fminf(1,(y-hidden)/(bottom-hidden)));
 }
+
+// Distances are in the notification list's coordinate system, after rotation.
+static inline int closeSwipe(float dx,float dy,int left){
+    float outward=left?-dx:dx;
+    return isfinite(dx) && isfinite(dy) && outward>=44 && outward>1.5f*fabsf(dy);
+}

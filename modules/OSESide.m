@@ -118,10 +118,17 @@ static void topGesture(id obj,SEL cmd,id gesture){
     static BOOL noted;
     if(!noted){NSLog(@"OSESide ignored top gesture");noted=YES;}
 }
+static void (*stockUp)(id,SEL,id);
+static void upwardGesture(id obj,SEL cmd,id gesture){
+    if(!sideActive || !unlocked()){stockUp(obj,cmd,gesture);return;}
+    static BOOL noted;
+    if(!noted){NSLog(@"OSESide ignored vertical dismissal");noted=YES;}
+}
 static BOOL installHooks(NSDictionary *p){
     Class ui=NSClassFromString(@"SBUIController");
     SEL top=@selector(handleShowNotificationsSystemGesture:);
-    if(!signature(ui,top,"v12@0:4@8"))return NO;
+    SEL up=@selector(handleHideNotificationsSystemGesture:);
+    if(!signature(ui,up,"v12@0:4@8") || !signature(ui,top,"v12@0:4@8"))return NO;
     list=NSClassFromString(@"SBBulletinListController");
     windowController=NSClassFromString(@"SBBulletinWindowController");
     Class view=NSClassFromString(@"SBBulletinListView"), extractor=NSClassFromString(@"SBHandMotionExtractor");
@@ -165,7 +172,10 @@ static BOOL installHooks(NSDictionary *p){
     if(signature(view,sizeSelector,"v20@0:4f8f12f16")){
         MSHookMessageEx(view,sizeSelector,(IMP)sizeChanged,(IMP *)&resize);
     }
-    if(motion && slide)MSHookMessageEx(ui,top,(IMP)topGesture,(IMP *)&stockTop);
+    if(motion && slide){
+        MSHookMessageEx(ui,top,(IMP)topGesture,(IMP *)&stockTop);
+        MSHookMessageEx(ui,up,(IMP)upwardGesture,(IMP *)&stockUp);
+    }
     static OSEDesktopEdge *desktop;
     desktop=[OSEDesktopEdge new];
     for(int i=1;i<=3;i++)

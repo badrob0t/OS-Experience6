@@ -33,28 +33,46 @@ static void resetDrawer(void){
 -(BOOL)gestureRecognizer:(UIGestureRecognizer *)a shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)b{
     return YES;
 }
--(void)close:(UISwipeGestureRecognizer *)g{
+-(BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch{
+    if(!sideActive || preparing || closing || !unlocked())return NO;
+    UIView *panel=[[[list sharedInstance] listView] slidingView];
+    return panel && panel.window==g.view && CGRectContainsPoint(panel.bounds,[touch locationInView:panel]);
+}
+-(BOOL)gestureRecognizerShouldBegin:(UIPanGestureRecognizer *)g{
+    UIView *view=[[list sharedInstance] listView];
+    if(!sideActive || !view || closing || preparing || !unlocked())return NO;
+    CGPoint v=[g velocityInView:view];
+    if(v.x==0 && v.y==0)v=[g translationInView:view];
+    return (left?-v.x:v.x)>1.5f*fabsf(v.y);
+}
+-(void)close:(UIPanGestureRecognizer *)g{
     if(!sideActive || preparing || closing || !unlocked())return;
+    if(g.state!=UIGestureRecognizerStateChanged && g.state!=UIGestureRecognizerStateEnded)return;
     id controller=[list sharedInstance];
-    if([controller listViewIsActive] && ![controller isAnimating] && [[windowController sharedInstance] allowsHideNotificationsGesture])
-        [controller hideListViewAnimated:YES];
+    UIView *view=[controller listView];
+    if(!view || view.window!=g.view)return;
+    CGPoint d=[g translationInView:view];
+    if(!closeSwipe(d.x,d.y,left) || [controller isAnimating])return;
+    NSLog(@"OSESide outward pan");
+    [controller hideListViewAnimated:YES];
 }
 @end
 static void closeGesture(UIView *panel){
     static OSESideClose *target;
     static char key;
-    if(objc_getAssociatedObject(panel,&key))return;
+    UIWindow *window=panel.window;
+    if(!window || objc_getAssociatedObject(window,&key))return;
     if(!target)target=[OSESideClose new];
-    for(int n=1;n<=2;n++){
-        UISwipeGestureRecognizer *g=[[UISwipeGestureRecognizer alloc] initWithTarget:target action:@selector(close:)];
-        g.direction=left?UISwipeGestureRecognizerDirectionLeft:UISwipeGestureRecognizerDirectionRight;
-        g.numberOfTouchesRequired=n;
-        g.delegate=target;
-        g.cancelsTouchesInView=NO;
-        [panel addGestureRecognizer:g];
-        [g release];
-    }
-    objc_setAssociatedObject(panel,&key,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIPanGestureRecognizer *g=[[UIPanGestureRecognizer alloc] initWithTarget:target action:@selector(close:)];
+    g.minimumNumberOfTouches=1;
+    g.maximumNumberOfTouches=2;
+    g.delegate=target;
+    g.cancelsTouchesInView=NO;
+    g.delaysTouchesBegan=NO;
+    g.delaysTouchesEnded=NO;
+    [window addGestureRecognizer:g];
+    [g release];
+    objc_setAssociatedObject(window,&key,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 static BOOL arrange(UIView *view){
     if(!sideActive || layingOut || !view)return NO;

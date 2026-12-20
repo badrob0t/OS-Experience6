@@ -2,6 +2,13 @@
 #include <assert.h>
 int main(void){
  for(int w=768;w<=1024;w+=256)for(int left=0;left<2;left++)for(int n=1;n<=2;n++){
+    int sign=left?-1:1;
+    assert(closeSwipe(sign*50,5,left));
+    assert(!closeSwipe(sign*43,0,left));
+    assert(!closeSwipe(sign*60,-90,left));
+    assert(!closeSwipe(-sign*70,0,left));
+    assert(!closeSwipe(0,-120,left));
+    assert(!closeSwipe(NAN,0,left));
     float h=1792-w;
     assert(sideProgress(h,h,-37)==1);
     assert(sideProgress(-37,h,-37)==0);
