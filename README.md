@@ -21,4 +21,7 @@ Windowed multitasking for iPad on iOS 6.1.x.
 | On the desktop, swipe up from the bottom edge with one finger | Show the Dock for three seconds |
 | Tap × | Quit the app. Save your changes first |
 
+<img width="960" height="1280" alt="изображение" src="https://github.com/user-attachments/assets/b53182b1-6c09-42b6-880a-1fa259028878" />
+
+
 Thanks to Evan Swick for sharing the source code for [OS Experience](https://github.com/eswick/osexperience).
