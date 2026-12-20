@@ -4,7 +4,8 @@ int main(void){
  for(int w=768;w<=1024;w+=256)for(int left=0;left<2;left++)for(int n=1;n<=2;n++){
     int sign=left?-1:1;
     assert(closeSwipe(sign*50,5,left));
-    assert(!closeSwipe(sign*43,0,left));
+    assert(closeSwipe(sign*20,4,left));
+    assert(!closeSwipe(sign*19,0,left));
     assert(!closeSwipe(sign*60,-90,left));
     assert(!closeSwipe(-sign*70,0,left));
     assert(!closeSwipe(0,-120,left));

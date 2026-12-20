@@ -31,7 +31,7 @@ write(bundle+m+'.plist',dict(title=name,items=items))
 (stage/'DEBIAN').mkdir()
 (stage/'DEBIAN/control').write_text(f'''Package: {prefix}
 Name: {name}
-Version: 0.1.0~test{8 if side else 3}
+Version: 0.1.0~test{9 if side else 3}
 Architecture: iphoneos-arm
 Maintainer: badrob0t
 Depends: mobilesubstrate, preferenceloader, firmware (>= 6.1), firmware (<< 6.2), io.github.badrob0t.osexperience6 (>= 1.0.7-3~perf2)

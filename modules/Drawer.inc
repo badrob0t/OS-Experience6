@@ -43,7 +43,7 @@ static void resetDrawer(void){
     if(!sideActive || !view || closing || preparing || !unlocked())return NO;
     CGPoint v=[g velocityInView:view];
     if(v.x==0 && v.y==0)v=[g translationInView:view];
-    return (left?-v.x:v.x)>1.5f*fabsf(v.y);
+    return (left?-v.x:v.x)>1.25f*fabsf(v.y);
 }
 -(void)close:(UIPanGestureRecognizer *)g{
     if(!sideActive || preparing || closing || !unlocked())return;
@@ -73,6 +73,33 @@ static void closeGesture(UIView *panel){
     [window addGestureRecognizer:g];
     [g release];
     objc_setAssociatedObject(window,&key,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+// The list controller owns a second recognizer in addition to the system
+// edge gesture. Do not feed its vertical drag path while the drawer is open.
+static void (*systemPan)(id,SEL,UIPanGestureRecognizer *);
+static void listPan(id obj,SEL cmd,UIPanGestureRecognizer *pan){
+    if(!sideActive || !unlocked()){systemPan(obj,cmd,pan);return;}
+    if(closing || preparing)return;
+    if(pan.state!=UIGestureRecognizerStateChanged && pan.state!=UIGestureRecognizerStateEnded)return;
+    CGPoint d=[pan translationInView:[obj listView]];
+    if(!closeSwipe(d.x,d.y,left))return;
+    NSLog(@"OSESide list outward pan");
+    [obj hideListViewAnimated:YES];
+}
+static BOOL (*nativeBegin)(id,SEL,UIGestureRecognizer *);
+static BOOL listBegin(id obj,SEL cmd,UIGestureRecognizer *g){
+    if(!sideActive || !unlocked() || ![g isKindOfClass:[UIPanGestureRecognizer class]])
+        return nativeBegin(obj,cmd,g);
+    UIView *view=[obj listView];
+    if(!view || preparing || closing)return NO;
+    CGPoint d=[(UIPanGestureRecognizer *)g velocityInView:view];
+    if(d.x==0 && d.y==0)d=[(UIPanGestureRecognizer *)g translationInView:view];
+    if((left?-d.x:d.x)<=1.25f*fabsf(d.y)){
+        static BOOL noted;
+        if(!noted){NSLog(@"OSESide list ignored vertical pan");noted=YES;}
+        return NO;
+    }
+    return nativeBegin(obj,cmd,g);
 }
 static BOOL arrange(UIView *view){
     if(!sideActive || layingOut || !view)return NO;
@@ -185,7 +212,7 @@ static void dismiss(id obj,SEL cmd,BOOL animated,BOOL fade,BOOL keep){
     if(closing)return;
     closing=YES;
     unsigned token=++generation;
-    [UIView animateWithDuration:0.23 delay:0 options:UIViewAnimationOptionBeginFromCurrentState|UIViewAnimationOptionCurveEaseInOut animations:^{
+    [UIView animateWithDuration:0.16 delay:0 options:UIViewAnimationOptionBeginFromCurrentState|UIViewAnimationOptionCurveEaseOut animations:^{
         fraction=0;
         arrange([obj listView]);
     } completion:^(BOOL finished){

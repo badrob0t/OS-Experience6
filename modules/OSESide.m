@@ -137,6 +137,8 @@ static BOOL installHooks(NSDictionary *p){
     SEL end=@selector(_cleanupAfterHideListViewKeepingWindow:);
     SEL tear=@selector(_tearDownListViewKeepingWindow:);
     SEL dismissSelector=@selector(hideListViewAnimated:useFade:keepWindow:);
+    SEL pan=@selector(handlePan:), begin=@selector(gestureRecognizerShouldBegin:);
+    if(!signature(list,pan,"v12@0:4@8") || !signature(list,begin,"c12@0:4@8"))return NO;
     if(!signature(view,@selector(onscreenY),"f8@0:4") ||
        !signature(view,@selector(offscreenY),"f8@0:4") ||
        !signature(view,h,"f12@0:4i8") ||
@@ -158,6 +160,8 @@ static BOOL installHooks(NSDictionary *p){
     left=[[p objectForKey:@"Left"] boolValue];
     fingers=[[p objectForKey:@"Single"] boolValue]?1:2;
     margin=[[p objectForKey:@"Wide"] boolValue]?55:32;
+    MSHookMessageEx(list,pan,(IMP)listPan,(IMP *)&systemPan);
+    MSHookMessageEx(list,begin,(IMP)listBegin,(IMP *)&nativeBegin);
     MSHookMessageEx(list,end,(IMP)cleanup,(IMP *)&clean);
     MSHookMessageEx(list,tear,(IMP)removePanel,(IMP *)&teardown);
     MSHookMessageEx(list,dismissSelector,(IMP)dismiss,(IMP *)&hide);
