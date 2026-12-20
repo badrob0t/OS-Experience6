@@ -23,6 +23,10 @@ static OSEEdge edge;
 static void (*motion)(id,SEL,Touch *,unsigned,CGPoint);
 static void (*slide)(UIView *,SEL,CGFloat);
 #include "Drawer.inc"
+static void openFromEdge(void){
+    if(!sideActive && !preparing && !closing && unlocked() && ![[list sharedInstance] listViewIsActive])
+        showPanel();
+}
 // Attach to the existing OS desktop only. No transparent window over other apps.
 @interface OSEDesktopEdge : NSObject<UIGestureRecognizerDelegate>
 @end
@@ -38,7 +42,7 @@ static void (*slide)(UIView *,SEL,CGFloat);
 -(void)swiped:(UISwipeGestureRecognizer *)g{
     if(g.state==UIGestureRecognizerStateRecognized){
         NSLog(@"OSESide desktop swipe");
-        showPanel();
+        openFromEdge();
     }
 }
 -(void)attach{
@@ -63,29 +67,38 @@ static void (*slide)(UIView *,SEL,CGFloat);
 
 static void preview(void){ showPanel(); }
 static void handle(id obj, SEL cmd,Touch *t,unsigned n,CGPoint centroid){
-    BOOL fire=NO;
-    if([NSThread isMainThread]){
-        if(!t || n!=fingers)edge=(OSEEdge){0};
-        else {
-            CGSize size=[UIScreen mainScreen].bounds.size;
-            UIInterfaceOrientation o=t[0].orientation;
-            CGFloat w=UIInterfaceOrientationIsLandscape(o)?MAX(size.width,size.height):MIN(size.width,size.height);
-            static double last;
-            double now=CFAbsoluteTimeGetCurrent();
-            BOOL began=now-last>0.32;
-
-            last=now;
-            CGFloat x=0,y=0;
-            for(unsigned i=0;i<n;i++){
-                began|=t[i].type==0 && t[i].distance<2;
-                x+=t[i].point.x/n;y+=t[i].point.y/n;
-            }
-            if(began && (x<85 || x>w-85))NSLog(@"OSESide edge start width %.0f orientation %d",w,o);
-            fire=edgeStep(&edge,n,fingers,began,x,y,w,left,margin);
-        }
-    }
+    // SpringBoard delivers system gestures on its input thread. Keep the
+    // touch buffer there and pass only the by-value centroid to UIKit.
+    static int tracking;
+    int matches=t && n==fingers;
+    int wasTracking=__atomic_exchange_n(&tracking,matches,__ATOMIC_RELAXED);
+    BOOL start=matches && !wasTracking;
+    if(matches)for(unsigned i=0;i<n;i++)start |= t[i].type==0;
     motion(obj,cmd,t,n,centroid);
-    if(fire)dispatch_async(dispatch_get_main_queue(),^{NSLog(@"OSESide edge trigger");showPanel();});
+    if(!matches && !wasTracking)return;
+    double now=CFAbsoluteTimeGetCurrent();
+    BOOL main=[NSThread isMainThread];
+    dispatch_async(dispatch_get_main_queue(),^{
+        static double last;
+        static CGFloat width;
+        static BOOL noted;
+        if(!matches || sideActive || preparing || closing){
+            edge=(OSEEdge){0};last=0;return;
+        }
+        if(!noted){NSLog(@"OSESide system gesture source %@",main?@"main":@"worker");noted=YES;}
+        BOOL began=start || now-last>0.32;
+        last=now;
+        if(began){
+            CGSize s=[UIScreen mainScreen].bounds.size;
+            UIInterfaceOrientation o=[UIApplication sharedApplication].statusBarOrientation;
+            width=UIInterfaceOrientationIsLandscape(o)?MAX(s.width,s.height):MIN(s.width,s.height);
+            if(!unlocked()){edge=(OSEEdge){0};return;}
+        }
+        if(edgeStep(&edge,n,fingers,began,centroid.x,centroid.y,width,left,margin)){
+            NSLog(@"OSESide system edge trigger");
+            openFromEdge();
+        }
+    });
 }
 static void place(UIView *view,SEL cmd,CGFloat y){
     slide(view,cmd,y);
