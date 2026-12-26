@@ -23,7 +23,13 @@ static void shiftDesktop(CGFloat dx){
     if(!CGRectEqualToRect(bounds,desktopView.bounds))desktopView.bounds=bounds;
     if(dx==0){[desktopView release];desktopView=nil;}
 }
+static CGRect initialTable;
+static UIView *adjustedTable;
 static void resetDrawer(void){
+    sideActive=NO;
+    detachControls();
+    if (adjustedTable.superview) adjustedTable.frame=initialTable;
+    [adjustedTable release];adjustedTable=nil;
     sideActive=preparing=closing=NO;
     fraction=0;
     generation++;
@@ -38,6 +44,7 @@ static void resetDrawer(void){
 -(BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch{
     if(!sideActive || preparing || closing || !unlocked())return NO;
     UIView *panel=[[[list sharedInstance] listView] slidingView];
+    if(inControls(g.view,[touch locationInView:g.view]))return NO;
     return panel && panel.window==g.view && CGRectContainsPoint(panel.bounds,[touch locationInView:panel]);
 }
 -(BOOL)gestureRecognizerShouldBegin:(UIPanGestureRecognizer *)g{
@@ -84,6 +91,8 @@ static void listPan(id obj,SEL cmd,UIPanGestureRecognizer *pan){
     if(closing || preparing)return;
     if(pan.state!=UIGestureRecognizerStateChanged && pan.state!=UIGestureRecognizerStateEnded)return;
     CGPoint d=[pan translationInView:[obj listView]];
+    CGPoint p=[pan locationInView:[obj listView]];
+    if(inControls([obj listView],CGPointMake(p.x-d.x,p.y-d.y)))return;
     if(!closeSwipe(d.x,d.y,left))return;
     NSLog(@"OSESide list outward pan");
     [obj hideListViewAnimated:YES];
@@ -94,6 +103,8 @@ static BOOL listBegin(id obj,SEL cmd,UIGestureRecognizer *g){
         return nativeBegin(obj,cmd,g);
     UIView *view=[obj listView];
     if(!view || preparing || closing)return NO;
+    CGPoint p=[g locationInView:view], move=[(UIPanGestureRecognizer *)g translationInView:view];
+    if(inControls(view,CGPointMake(p.x-move.x,p.y-move.y)))return NO;
     CGPoint d=[(UIPanGestureRecognizer *)g velocityInView:view];
     if(d.x==0 && d.y==0)d=[(UIPanGestureRecognizer *)g translationInView:view];
     if((left?-d.x:d.x)<=1.25f*fabsf(d.y)){
@@ -128,6 +139,29 @@ static BOOL arrange(UIView *view){
             CGRect tf=table.frame;
             CGFloat bottom=[panel convertPoint:CGPointMake(0,r.height) toView:table.superview].y;
             if(bottom>tf.origin.y && bottom<=r.height+50){
+                if (!hideControls && width>=360 && sideActive && !closing && unlocked()) {
+                    CGRect strip=CGRectMake(0,20,width,132);
+                    CGFloat start=[panel convertPoint:CGPointMake(0,CGRectGetMaxY(strip)) toView:table.superview].y;
+                    if (bottom-start>240 && start>=tf.origin.y-1) {
+                        if (!controls && !adjustedTable) {
+                            adjustedTable=[table retain]; initialTable=tf;
+                            @try {
+                                controls=[[OSESwitcherControls alloc] initWithFrame:strip];
+                                if (controls) {
+                                    [panel addSubview:controls];
+                                    NSLog(@"OSESide controls ready, table %@ start %.0f",NSStringFromCGRect(tf),start);
+                                }
+                            } @catch(NSException *exception) {
+                                detachControls();
+                                NSLog(@"OSESide controls skipped %@",exception.name);
+                            }
+                        }
+                        if (controls) {
+                            if (!CGRectEqualToRect(controls.frame,strip)) controls.frame=strip;
+                            tf.origin.y=start;
+                        }
+                    }
+                }
                 tf.size.height=bottom-tf.origin.y;
                 if(!CGRectEqualToRect(tf,table.frame))table.frame=tf;
             }

@@ -23,7 +23,7 @@ for suffix in ['.png','@2x.png']:
         shutil.copy('../prefs/OSExperience'+suffix,stage/(d+m+suffix))
 text=('Проведите двумя пальцами от правого края к центру.' if side else 'Штатные баннеры приложений будут появляться справа.')+' После изменения настроек перезапустите интерфейс.'
 items=[dict(cell='PSGroupCell',label=name,footerText=text)]
-for key,label in [('Enabled','Включить'),('Left','Слева')]+([('Single','Одним пальцем'),('Wide','Расширить зону жеста')] if side else []):
+for key,label in [('Enabled','Включить'),('Left','Слева')]+([('Single','Одним пальцем'),('Wide','Расширить зону жеста'),('HideControls','Скрыть пульт управления')] if side else []):
     items.append(dict(cell='PSSwitchCell',key=key,label=label,get='read:',set='write:forSpecifier:'))
 items.append(dict(cell='PSButtonCell',label='Проверить панель' if side else 'Проверить баннер',action='preview:'))
 items.extend([dict(cell='PSGroupCell',footerText='При установленном '+('MountainCenter' if side else 'Emblem')+' модуль пропускает запуск. После сбоя при старте выключите и включите модуль для повторной попытки.'),dict(cell='PSButtonCell',label='Перезапустить интерфейс',action='restart:')])
@@ -31,7 +31,7 @@ write(bundle+m+'.plist',dict(title=name,items=items))
 (stage/'DEBIAN').mkdir()
 (stage/'DEBIAN/control').write_text(f'''Package: {prefix}
 Name: {name}
-Version: 0.1.0~test{11 if side else 3}
+Version: 0.1.0~test{12 if side else 3}
 Architecture: iphoneos-arm
 Maintainer: badrob0t
 Depends: mobilesubstrate, preferenceloader, firmware (>= 6.1), firmware (<< 6.2), io.github.badrob0t.osexperience6 (>= 1.0.7-3~perf2)

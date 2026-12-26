@@ -22,6 +22,7 @@ static int fingers,margin;
 static OSEEdge edge;
 static void (*motion)(id,SEL,Touch *,unsigned,CGPoint);
 static void (*slide)(UIView *,SEL,CGFloat);
+#include "Controls.inc"
 #include "Drawer.inc"
 static void openFromEdge(void){
     if(!sideActive && !preparing && !closing && unlocked() && ![[list sharedInstance] listViewIsActive])
@@ -170,6 +171,7 @@ static BOOL installHooks(NSDictionary *p){
        !signature(view,@selector(slidingView),"@8@0:4") ||
        !signature(view,@selector(positionSlidingViewAtY:),"v12@0:4f8") ||
        !signature(extractor,gesture,"v24@0:4^{?=iI{CGPoint=ff}{CGPoint=ff}fii}8I12{CGPoint=ff}16"))return NO;
+    hideControls=[[p objectForKey:@"HideControls"] boolValue];
     left=[[p objectForKey:@"Left"] boolValue];
     fingers=[[p objectForKey:@"Single"] boolValue]?1:2;
     margin=[[p objectForKey:@"Wide"] boolValue]?55:32;
