@@ -11,6 +11,9 @@
 @property(nonatomic,retain) UIView *oseEdge;
 @property(nonatomic,assign) UITapGestureRecognizer *overviewTap;
 @property(nonatomic,assign) BOOL movingDockIcon;
+@property(nonatomic,retain) CADisplayLink *previewLink;
+@property(nonatomic,retain) NSMutableArray *pendingPreviews;
+@property(nonatomic,assign) CFTimeInterval entryTime, firstTick, setupDuration, ipcDuration;
 @end
 @implementation OSViewController
 @synthesize slider = _slider;
@@ -155,16 +158,54 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 
 - (void)setMissionControlActive:(BOOL)active{
     _missionControlActive = active;
-    self.overviewTap.enabled=active;
+    if (!active) self.overviewTap.enabled=NO;
+    CFTimeInterval start=CACurrentMediaTime();
 
     CPDistributedMessagingCenter *messagingCenter;
     messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.backboardserver"];
 
     if(active){
         [messagingCenter sendMessageName:@"setMissionControlActivated" userInfo:nil];
+        self.ipcDuration=CACurrentMediaTime()-start;
     }else{
         [messagingCenter sendMessageName:@"setMissionControlDeactivated" userInfo:nil];
     }
+}
+
+- (void)stopPreviewPass {
+    [self.previewLink invalidate];
+    self.previewLink=nil;
+    self.pendingPreviews=nil;
+}
+- (void)previewTick:(CADisplayLink *)link {
+    if (link!=self.previewLink) return;
+    if (!self.missionControlActive || self.launchpadActive ||
+        [[objc_getClass("SBAwayController") sharedAwayController] isLocked]) {
+        [self stopPreviewPass];
+        return;
+    }
+    // Leave the initial animation transaction free of image rendering.
+    if (!self.firstTick) {
+        self.firstTick=CACurrentMediaTime()-self.entryTime;
+        return;
+    }
+    OSPaneThumbnail *thumb=self.pendingPreviews.lastObject;
+    if (thumb && thumb.superview && !thumb.swipeClosing) [thumb updateImageAnimated:NO];
+    if (thumb) [self.pendingPreviews removeLastObject];
+    if (!self.pendingPreviews.count) [self stopPreviewPass];
+}
+- (void)beginPreviewPass {
+    NSMutableArray *queue=[NSMutableArray array];
+    OSPane *current=self.slider.currentPane;
+    for (OSPaneThumbnail *thumb in [[[OSThumbnailView sharedInstance] wrapperView] subviews]) {
+        if (![thumb isKindOfClass:[OSPaneThumbnail class]] || thumb.hidden) continue;
+        if (thumb.pane==current) [queue addObject:thumb];
+        else [queue insertObject:thumb atIndex:0];
+    }
+    if (!queue.count) return;
+    self.pendingPreviews=queue;
+    self.previewLink=[CADisplayLink displayLinkWithTarget:self selector:@selector(previewTick:)];
+    [self.previewLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 }
 
 - (void)oseClearPreviews {
@@ -187,16 +228,13 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 - (void)setMissionControlActive:(BOOL)active animated:(BOOL)animated{
     if (self.missionControlAnimating || active == self.missionControlActive) return;
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(oseRefresh) object:nil];
-    if(active && OSEValue(@"LIVE_PREVIEWS",0,0,1))
-        [self performSelector:@selector(oseRefresh) withObject:nil afterDelay:1.0];
-
+    [self stopPreviewPass];
     if(active){
-
-
-
-        for(OSPaneThumbnail *thumbnail in [[[OSThumbnailView sharedInstance] wrapperView] subviews]){
-            if ([thumbnail isKindOfClass:[OSPaneThumbnail class]]) [thumbnail updateImageAnimated:NO];
-        }
+        self.entryTime=CACurrentMediaTime();
+        self.firstTick=0;
+        [self beginPreviewPass];
+        if (OSEValue(@"LIVE_PREVIEWS",0,0,1))
+            [self performSelector:@selector(oseRefresh) withObject:nil afterDelay:1.0];
         [[UIApplication sharedApplication] setStatusBarHidden:true withAnimation:true];
 
         self.switcherBackgroundView.hidden = false;
@@ -226,7 +264,7 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
                 [pane missionControlWillActivate];
             }
 
-            [UIView animateWithDuration:0.25 delay:0.0 options: UIViewAnimationOptionCurveEaseInOut animations:^{
+            [UIView animateWithDuration:0.25 delay:0.0 options: UIViewAnimationOptionCurveEaseOut animations:^{
                 [self setDockPercentage:0.0];
 
                 for(OSPane *pane in [[OSPaneModel sharedInstance] panes]){
@@ -238,12 +276,18 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 
             } completion:^(BOOL finished){
                 self.missionControlAnimating = false;
+                self.overviewTap.enabled=self.missionControlActive;
                 [self.view insertSubview:[OSThumbnailView sharedInstance] belowSubview:self.slider];
+                NSLog(@"OSEOverview ipc=%.1f setup=%.1f tick=%.1f total=%.1f ms",
+                    self.ipcDuration*1000,self.setupDuration*1000,self.firstTick*1000,
+                    (CACurrentMediaTime()-self.entryTime)*1000);
             }];
+            self.setupDuration=CACurrentMediaTime()-self.entryTime;
 
 
         }else{
             self.missionControlActive = true;
+            self.overviewTap.enabled=YES;
 
             CGRect frame = [[OSSlider sharedInstance] frame];
             frame.origin.y = [[OSThumbnailView sharedInstance] frame].size.height;
@@ -584,6 +628,7 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 
 -(void)dealloc{
     CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(),self,CFSTR("com.eswick.osexperience.dock"),NULL);
+    [self stopPreviewPass];
     [_oseEdge release];
     [_slider release];
     [_dock release];
