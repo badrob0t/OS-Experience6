@@ -34,6 +34,14 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>Режимы приложений</string>
+			<key>detail</key>
+			<string>OSEAppModesController</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
 			<string>На рабочем столе проведите одним пальцем от нижнего края вверх. Dock появится на 3 секунды. В Launchpad и Mission Control он виден постоянно.</string>

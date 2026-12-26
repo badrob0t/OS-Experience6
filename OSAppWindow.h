@@ -4,6 +4,9 @@
 @interface OSAppWindow : OSWindow{
 	SBApplication *_application;
 	SBHostWrapperView *_appView;
+    int _sizeToken, _ackToken, _windowMode;
+    uint64_t _requestedSize;
+    BOOL _nativeSize, _resizing, _leavingWindow;
 }
 
 @property (nonatomic, retain) SBApplication *application;

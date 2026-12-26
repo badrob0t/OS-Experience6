@@ -27,9 +27,9 @@ mkdir -p "$bundle" "$loader"
 cp prefs/Info.plist prefs/OSExperience.plist prefs/*.png "$bundle/"
 cp prefs/entry.plist "$loader/OSExperience.plist"
 cp prefs/*.png "$loader/"
-clang "${flags[@]}" -Wl,-ld_classic -Os -bundle prefs/Controller.m -framework UIKit -framework Foundation -framework Preferences -lobjc -o "$bundle/OSExperiencePrefs"
+clang "${flags[@]}" -Wl,-ld_classic -Os -bundle prefs/Controller.m -framework UIKit -framework Foundation -framework Preferences -framework CoreFoundation -framework SpringBoardServices -lobjc -o "$bundle/OSExperiencePrefs"
 ldid -S "$bundle/OSExperiencePrefs"
 find "$stage" -type d -exec chmod 755 {} +
 find "$stage" -type f -exec chmod 644 {} +
 chmod 755 "$dest/OSExperience.dylib" "$bundle/OSExperiencePrefs"
-COPYFILE_DISABLE=1 dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" OSExperience6_1.0.7-4~test3_iphoneos-arm.deb
+COPYFILE_DISABLE=1 dpkg-deb -Zgzip --uniform-compression --root-owner-group -b "$stage" OSExperience6_1.0.7-4~test4_iphoneos-arm.deb

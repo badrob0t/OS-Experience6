@@ -1,3 +1,4 @@
+#import "OSEViewport.h"
 #import "OSESettings.h"
 #import "include.h"
 #import "OSViewController.h"
@@ -847,6 +848,7 @@ static BOOL networkActivity;
 
 - (id)init{
 	self = %orig;
+    if (self) OSEStartViewport();
 
 	CPDistributedNotificationCenter* notificationCenter = [CPDistributedNotificationCenter centerNamed:notificationCenterID];
 	[notificationCenter startDeliveringNotificationsToMainThread];

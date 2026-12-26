@@ -1,0 +1,85 @@
+#import <UIKit/UIKit.h>
+#import "OSESettings.h"
+#import "OSEViewport.h"
+
+// The host surface remains screen-sized. Preserve the root view's top-left
+// corner in its own coordinate system, including status bar insets.
+static int requestToken=-1, replyToken=-1;
+static UIView *resized;
+static CGRect original;
+static CGPoint originalCenter;
+static UIInterfaceOrientation savedOrientation;
+static void restoreRoot(void) {
+    if (!resized) return;
+    UIView *root=resized;
+    resized=nil;
+    @try {
+        root.bounds=original;
+        root.center=originalCenter;
+        [root setNeedsLayout];
+        [root layoutIfNeeded];
+    } @finally { [root release]; }
+}
+static BOOL applySize(UIView *root,CGSize screen,CGSize target,UIInterfaceOrientation orientation) {
+    if (!root || !root.window || !root.superview || CGRectIsEmpty(root.bounds)) return NO;
+    if (root!=resized || savedOrientation!=orientation) {
+        restoreRoot();
+        original=root.bounds;
+        originalCenter=root.center;
+        if (fabs(original.size.width-screen.width)>2 || fabs(original.size.height-screen.height)>48) return NO;
+        resized=[root retain];
+        savedOrientation=orientation;
+    }
+    CGRect b=original;
+    b.size.width=target.width;
+    b.size.height=target.height-(screen.height-original.size.height);
+    CGSize delta=CGSizeApplyAffineTransform(CGSizeMake((b.size.width-original.size.width)*0.5,
+        (b.size.height-original.size.height)*0.5),root.transform);
+    root.bounds=b;
+    root.center=CGPointMake(originalCenter.x+delta.width,originalCenter.y+delta.height);
+    [root setNeedsLayout];
+    [root layoutIfNeeded];
+    return CGSizeEqualToSize(root.bounds.size,b.size);
+}
+static void syncViewport(void) {
+    uint64_t value=0;
+    if (requestToken<0 || notify_get_state(requestToken,&value)!=NOTIFY_STATUS_OK) return;
+    if (!value && !resized) return;
+    NSString *key=[NSBundle mainBundle].bundleIdentifier;
+    UIApplication *app=[UIApplication sharedApplication];
+    UIInterfaceOrientation o=app.statusBarOrientation;
+    CGSize screen=[UIScreen mainScreen].bounds.size;
+    if (UIInterfaceOrientationIsLandscape(o)) screen=CGSizeMake(screen.height,screen.width);
+    CGSize target=CGSizeMake((value>>16)&65535,value&65535);
+    BOOL ok=NO;
+    BOOL animations=[UIView areAnimationsEnabled];
+    [UIView setAnimationsEnabled:NO];
+    @try {
+        UIWindow *window=app.keyWindow;
+        if (value && value==OSEViewportSize(OSEAppMode(key),o,target.width,target.height) &&
+            target.width<=screen.width && target.height<=screen.height && window.windowLevel==UIWindowLevelNormal &&
+            [window.rootViewController isViewLoaded]) {
+            ok=applySize(window.rootViewController.view,screen,target,o);
+        }
+        if (!ok) restoreRoot();
+    } @catch (NSException *exception) {
+        @try { restoreRoot(); } @catch (NSException *ignored) {}
+        ok=NO;
+    } @finally { [UIView setAnimationsEnabled:animations]; }
+    OSESendSize(replyToken,OSEChannel(key,YES),ok?value:0);
+}
+void OSEStartViewport(void) {
+    NSString *key=[NSBundle mainBundle].bundleIdentifier;
+    if (!key.length || requestToken>=0 || ![[NSBundle mainBundle].bundlePath hasSuffix:@".app"]) return;
+    if (notify_register_check(OSEChannel(key,YES).UTF8String,&replyToken)!=NOTIFY_STATUS_OK) return;
+    if (notify_register_dispatch(OSEChannel(key,NO).UTF8String,&requestToken,dispatch_get_main_queue(),^(int token){
+        syncViewport();
+    })!=NOTIFY_STATUS_OK) { notify_cancel(replyToken);replyToken=-1;return; }
+    NSNotificationCenter *nc=[NSNotificationCenter defaultCenter];
+    for (NSString *name in @[UIApplicationDidBecomeActiveNotification,UIApplicationDidChangeStatusBarOrientationNotification,UIApplicationWillChangeStatusBarOrientationNotification]) {
+        [nc addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *n){
+            if ([n.name isEqual:UIApplicationWillChangeStatusBarOrientationNotification]) restoreRoot();
+            else dispatch_async(dispatch_get_main_queue(),^{syncViewport();});
+        }];
+    }
+}

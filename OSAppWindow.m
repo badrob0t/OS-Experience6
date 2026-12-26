@@ -1,12 +1,62 @@
 #import "OSESettings.h"
+#import "OSEViewport.h"
 #import "OSAppWindow.h"
 #import "OSPaneModel.h"
 
+
+@interface OSAppWindow ()
+- (void)readWindowMode;
+- (void)sizeApplied;
+@end
+static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef name,const void *object,CFDictionaryRef info) {
+    OSAppWindow *window=(OSAppWindow *)observer;
+    if (CFEqual(name,CFSTR(OSEModeChanged))) [window readWindowMode];
+    else [window sizeApplied];
+}
 
 @implementation OSAppWindow
 @synthesize application = _application;
 @synthesize appView = _appView;
 
+
+- (void)readWindowMode {
+    if (_leavingWindow) return;
+    NSString *key=self.application.bundleIdentifier;
+    int mode=OSEAppMode(key);
+    if (mode==_windowMode) return;
+    if (mode && _sizeToken<0) {
+        if (notify_register_check(OSEChannel(key,NO).UTF8String,&_sizeToken)!=NOTIFY_STATUS_OK) return;
+        if (notify_register_check(OSEChannel(key,YES).UTF8String,&_ackToken)!=NOTIFY_STATUS_OK) {
+            notify_cancel(_sizeToken); _sizeToken=-1; return;
+        }
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),self,viewportNotice,
+            (CFStringRef)OSEChannel(key,YES),NULL,CFNotificationSuspensionBehaviorDeliverImmediately);
+    }
+    _windowMode=mode;
+    if (!mode && _requestedSize) {
+        OSESendSize(_sizeToken,OSEChannel(key,NO),0);
+        _requestedSize=0;
+        _nativeSize=NO;
+    }
+    [self setNeedsLayout];
+}
+- (void)sizeApplied {
+    uint64_t reply=0;
+    if (_leavingWindow || !_requestedSize || notify_get_state(_ackToken,&reply)!=NOTIFY_STATUS_OK) return;
+    if (reply && reply!=_requestedSize) return;
+    _nativeSize=(reply!=0);
+    NSLog(@"OSEViewport %@",_nativeSize?@"layout applied":@"scale fallback");
+    [self setNeedsLayout];
+}
+- (void)endViewport {
+    if (_leavingWindow) return;
+    _leavingWindow=YES;
+    CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDarwinNotifyCenter(),self);
+    if (_requestedSize) OSESendSize(_sizeToken,OSEChannel(self.application.bundleIdentifier,NO),0);
+    if (_sizeToken>=0) notify_cancel(_sizeToken);
+    if (_ackToken>=0) notify_cancel(_ackToken);
+    _nativeSize=NO;
+}
 
 - (id)initWithApplication:(SBApplication*)application{
 	CGRect windowFrame = CGRectApplyAffineTransform([[UIScreen mainScreen] bounds], CGAffineTransformMakeScale(0.5, 0.5));
@@ -20,6 +70,7 @@
 	if (!(self = [super initWithFrame:windowFrame title:application.displayName]))
 		return nil;
 
+    _sizeToken=_ackToken=-1;
 	self.backgroundColor = [UIColor blackColor];
 
 	windowFrame.size.height += self.windowBar.bounds.size.height;
@@ -45,6 +96,9 @@
 	UILongPressGestureRecognizer *rotateRecognizer = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(expandButtonHeld:)];
 	[self.expandButton.view addGestureRecognizer:rotateRecognizer];
 	[rotateRecognizer release];
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),self,viewportNotice,
+        CFSTR(OSEModeChanged),NULL,CFNotificationSuspensionBehaviorDeliverImmediately);
+    [self readWindowMode];
 
 
 	return self;
@@ -52,6 +106,7 @@
 
 - (void)applicationDidRotate{
 
+    if (_windowMode==1) { [self setNeedsLayout]; return; }
 	[self layoutSubviews];
 
 	[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
@@ -88,6 +143,8 @@
 
 - (void)handleResizePanGesture:(UIPanGestureRecognizer*)gesture{
 
+    _resizing=gesture.state==UIGestureRecognizerStateBegan || gesture.state==UIGestureRecognizerStateChanged;
+    if (!_resizing) { [self setNeedsLayout]; return; }
 	if([gesture state] == UIGestureRecognizerStateBegan){
 		[[self delegate] window:self didRecieveResizePanGesture:gesture];
 	}else if([gesture state] == UIGestureRecognizerStateChanged){
@@ -97,6 +154,16 @@
 
 		CGRect frame = self.frame;
 
+        if (_windowMode) {
+            CGSize display=[UIScreen mainScreen].bounds.size;
+            if (UIInterfaceOrientationIsLandscape(self.application.statusBarOrientation))
+                display=CGSizeMake(display.height,display.width);
+            frame.size.width=MIN(display.width,MAX(320,frame.size.width));
+            frame.size.height=MIN(display.height+40,MAX(280,frame.size.height));
+            frame.origin.y=MAX(20,self.resizeAnchor.y-frame.size.height);
+            self.frame=frame;
+            return;
+        }
 		if(frame.size.height < 200){
 			frame.size.height = 200;
 			frame.origin = originalFrame.origin;
@@ -114,6 +181,7 @@
 }
 
 - (void)expandButtonPressed{
+    [self endViewport];
 	[[self application] rotateToInterfaceOrientation:[UIApp statusBarOrientation]];
 	
 	CGAffineTransform appViewTransform = self.appView.transform;
@@ -217,6 +285,22 @@
 
 	self.appView.transform = CGAffineTransformRotate(CGAffineTransformIdentity, DegreesToRadians(appViewDegrees));
 
+    if (!_leavingWindow && _windowMode && !_resizing) {
+        uint64_t target=OSEViewportSize(_windowMode,self.application.statusBarOrientation,
+            self.bounds.size.width,self.bounds.size.height-self.windowBar.bounds.size.height);
+        if (_requestedSize!=target) {
+            _requestedSize=target;
+            if (!target) _nativeSize=NO;
+            OSESendSize(_sizeToken,OSEChannel(self.application.bundleIdentifier,NO),target);
+        }
+    }
+    self.clipsToBounds=_nativeSize;
+    if (_nativeSize) {
+        CGRect host=self.appView.frame;
+        host.origin=CGPointMake(0,self.windowBar.bounds.size.height);
+        self.appView.frame=host;
+        return;
+    }
 	if UIDeviceOrientationIsLandscape([self.application statusBarOrientation]){
 		self.appView.transform = CGAffineTransformScale(self.appView.transform, (self.bounds.size.height - self.windowBar.bounds.size.height) / self.appView.bounds.size.width, self.bounds.size.width / self.appView.bounds.size.height);
 	}else{
@@ -235,6 +319,7 @@
 
 
 - (void)dealloc {
+    [self endViewport];
     [_application release];
     [_appView release];
     [super dealloc];

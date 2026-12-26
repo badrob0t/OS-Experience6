@@ -53,3 +53,47 @@
         [self notice:@"Перезапустите интерфейс вручную." confirm:NO];
 }
 @end
+
+extern CFArrayRef SBSCopyApplicationDisplayIdentifiers(BOOL activeOnly, BOOL debug);
+extern CFStringRef SBSCopyLocalizedApplicationNameForDisplayIdentifier(CFStringRef identifier);
+@interface PSSpecifier : NSObject
++ (id)preferenceSpecifierNamed:(NSString *)title target:(id)target set:(SEL)set get:(SEL)get detail:(Class)detail cell:(NSInteger)cell edit:(Class)edit;
++ (id)emptyGroupSpecifier;
+- (void)setProperty:(id)value forKey:(NSString *)key;
+- (id)propertyForKey:(NSString *)key;
+- (void)setValues:(NSArray *)values titles:(NSArray *)titles;
+@end
+
+@interface OSEAppModesController : OSExperienceListController
+@end
+@implementation OSEAppModesController
+- (id)specifiers {
+    NSArray *cached=[self valueForKey:@"_specifiers"];
+    if (cached) return cached;
+    NSMutableArray *rows=[NSMutableArray array];
+    PSSpecifier *group=[PSSpecifier emptyGroupSpecifier];
+    [group setProperty:@"Масштаб уменьшает всё окно. Адаптивный режим меняет разметку после отпускания стрелок. Авто использует масштаб в узких окнах. Если кнопки обрезаны, верните масштаб." forKey:@"footerText"];
+    [rows addObject:group];
+    NSArray *ids=[(NSArray *)SBSCopyApplicationDisplayIdentifiers(NO,NO) autorelease];
+    NSMutableDictionary *names=[NSMutableDictionary dictionary];
+    for (NSString *key in ids) {
+        if (![key isKindOfClass:[NSString class]] || !key.length || [key isEqual:@"com.apple.springboard"] || [key isEqual:@"com.saurik.Cydia"]) continue;
+        NSString *name=[(NSString *)SBSCopyLocalizedApplicationNameForDisplayIdentifier((CFStringRef)key) autorelease];
+        if (name.length) [names setObject:name forKey:key];
+    }
+    for (NSString *key in [names keysSortedByValueUsingSelector:@selector(localizedCaseInsensitiveCompare:)]) {
+        PSSpecifier *row=[PSSpecifier preferenceSpecifierNamed:[names objectForKey:key] target:self set:@selector(setMode:forSpecifier:) get:@selector(mode:) detail:NSClassFromString(@"PSListItemsController") cell:2 edit:Nil];
+        [row setProperty:key forKey:@"oseBundle"];
+        [row setValues:@[@0,@1,@2] titles:@[@"Масштаб",@"Адаптивный",@"Авто"]];
+        [rows addObject:row];
+    }
+    [self setValue:rows forKey:@"_specifiers"];
+    return rows;
+}
+- (id)mode:(PSSpecifier *)s {return @(OSEAppMode([s propertyForKey:@"oseBundle"]));}
+- (void)setMode:(NSNumber *)value forSpecifier:(PSSpecifier *)s {
+    NSString *key=[s propertyForKey:@"oseBundle"];
+    if (key && [@[@0,@1,@2] containsObject:value] && [self save:value key:OSEModeKey(key)])
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),CFSTR(OSEModeChanged),NULL,NULL,YES);
+}
+@end
