@@ -35,6 +35,7 @@
 
 	self.appView = [self.application contextHostViewForRequester:@"WindowManager" enableAndOrderFront:true];
 
+    if (!self.appView) { [self release]; return nil; }
 	CGRect frame = self.appView.frame;
 	frame.origin.y += self.windowBar.bounds.size.height;
 
@@ -193,7 +194,7 @@
 - (void)layoutSubviews{
 	[super layoutSubviews];
 
-	if(![self.subviews containsObject:self.appView])
+	if(!self.appView || self.appView.superview != self || CGRectIsEmpty(self.appView.bounds))
 		return;
 
 	int appViewDegrees = 0;

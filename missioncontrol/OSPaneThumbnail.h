@@ -36,6 +36,8 @@
 @property (nonatomic, getter=isPressed, readwrite) BOOL pressed;
 @property (nonatomic, retain) UIView *shadowOverlayView;
  
+@property (nonatomic, assign) BOOL upwardPan;
+- (void)closeboxTapped;
 - (id)initWithPane:(OSPane*)pane;
 - (void)updateImage;
 - (void)updateImageAnimated:(BOOL)animated;

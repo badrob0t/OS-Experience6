@@ -399,18 +399,50 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 
 %new
 -(void)addToSlider{
-	BOOL found = false;
-
-	for(OSAppPane *pane in [[OSPaneModel sharedInstance] panes]){
-		if(![pane isKindOfClass:[OSAppPane class]]){
-			continue;
-		}
-		if(pane.application == self){
-			found = true;
-		}
-	}
-
-	if(!found){
+    OSPaneModel *model = [OSPaneModel sharedInstance];
+    OSSlider *slider = [OSSlider sharedInstance];
+    OSViewController *controller = [OSViewController sharedInstance];
+    // Both willActivate and didLaunch can arrive for a single launch.
+    for (OSPane *pane in model.panes) {
+        if ([pane isKindOfClass:[OSAppPane class]] && [(OSAppPane *)pane application] == self)
+            return;
+    }
+    OSDesktopPane *desktop = [model firstDesktopPane];
+    for (OSDesktopPane *candidate in model.panes) {
+        if (![candidate isKindOfClass:[OSDesktopPane class]]) continue;
+        if (candidate == slider.currentPane) desktop = candidate;
+        for (OSAppWindow *window in candidate.windows) {
+            if (![window isKindOfClass:[OSAppWindow class]] || window.application != self) continue;
+            if (controller.missionControlActive) [controller setMissionControlActive:NO animated:NO];
+            if (window.superview == candidate) {
+                [candidate bringSubviewToFront:window];
+                candidate.activeWindow = window;
+                [window setNeedsLayout];
+            }
+            if (slider.currentPane != candidate) [slider scrollToPane:candidate animated:YES];
+            return;
+        }
+    }
+    if (desktop && OSEValue(@"WINDOWED_LAUNCH",1,0,1)) {
+        if (controller.missionControlActive) [controller setMissionControlActive:NO animated:NO];
+        OSAppWindow *window = [[OSAppWindow alloc] initWithApplication:self];
+        if (window.appView) {
+            window.delegate = desktop;
+            CGFloat offset = (desktop.windows.count % 5) * 22;
+            window.center = CGPointMake(CGRectGetMidX(desktop.bounds) + offset,
+                                        CGRectGetMidY(desktop.bounds) + offset);
+            [desktop addSubview:window];
+            [window bringSubviewToFront:window.windowBar];
+            desktop.activeWindow = window;
+            [window setNeedsLayout];
+            if (slider.currentPane != desktop) [slider scrollToPane:desktop animated:YES];
+            [self activate];
+            [window release];
+            return;
+        }
+        [window release];
+    }
+    {
 		OSAppPane *appPane = [[OSAppPane alloc] initWithDisplayIdentifier:[self bundleIdentifier]];
 
 		int appViewDegrees = 0;

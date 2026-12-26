@@ -1,4 +1,5 @@
 #import "OSThumbnailView.h"
+#import "../OverviewPolicy.h"
 #import "OSThumbnailPlaceholder.h"
 #import "OSPaneThumbnail.h"
 
@@ -236,6 +237,32 @@
 }
 
 -(void)handleThumbnailPanGesture:(UIPanGestureRecognizer *)gesture{
+    OSPaneThumbnail *card = (OSPaneThumbnail *)gesture.view;
+    CGPoint delta = [gesture translationInView:self];
+    CGPoint velocity = [gesture velocityInView:self];
+    if (gesture.state == UIGestureRecognizerStateBegan) {
+        card.upwardPan = OSEUpward(velocity.x,velocity.y) ||
+            (velocity.y == 0 && OSEUpward(delta.x,delta.y));
+    }
+    // Keep the card in its wrapper for a vertical swipe. A horizontal
+    // drag still uses the placeholder and existing reordering code.
+    if (card.upwardPan) {
+        if (gesture.state == UIGestureRecognizerStateBegan ||
+            gesture.state == UIGestureRecognizerStateChanged) {
+            card.transform = CGAffineTransformMakeTranslation(0,MIN(0,delta.y));
+            return;
+        }
+        card.upwardPan = NO;
+        BOOL close = gesture.state == UIGestureRecognizerStateEnded &&
+            [[OSViewController sharedInstance] missionControlIsActive] &&
+            OSECloseSwipe(delta.x,delta.y,velocity.y,0,0);
+        [UIView animateWithDuration:0.16 animations:^{
+            card.transform = CGAffineTransformIdentity;
+        }];
+        if (close) [card closeboxTapped];
+        return;
+    }
+
 
 	if([gesture state] == UIGestureRecognizerStateChanged){
 

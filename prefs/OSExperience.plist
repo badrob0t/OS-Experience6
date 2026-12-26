@@ -24,6 +24,16 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>get</key>
+			<string>getWindowedLaunch:</string>
+			<key>label</key>
+			<string>Открывать приложения в окнах</string>
+			<key>set</key>
+			<string>setWindowedLaunch:forSpecifier:</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
 			<string>На рабочем столе проведите одним пальцем от нижнего края вверх. Dock появится на 3 секунды. В Launchpad и Mission Control он виден постоянно.</string>

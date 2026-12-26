@@ -30,6 +30,8 @@
 - (void)setEnabled:(NSNumber *)v forSpecifier:(id)s {
     if([self save:v key:@"ENABLED"]) [self restart:s];
 }
+- (id)getWindowedLaunch:(id)s {return @(OSEValue(@"WINDOWED_LAUNCH",1,0,1)!=0);}
+- (void)setWindowedLaunch:(NSNumber *)v forSpecifier:(id)s {[self save:v key:@"WINDOWED_LAUNCH"];}
 - (id)getLivePreviews:(id)s {return @(OSEValue(@"LIVE_PREVIEWS",0,0,1)!=0);}
 - (void)setLivePreviews:(NSNumber *)v forSpecifier:(id)s {[self save:v key:@"LIVE_PREVIEWS"];}
 - (id)getAppTransitionSpeed:(id)s {return @(OSESpeed());}

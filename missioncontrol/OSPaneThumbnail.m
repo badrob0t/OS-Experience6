@@ -190,8 +190,11 @@
 }
 
 - (void)closeboxTapped{
-	if([self.pane isKindOfClass:[OSDesktopPane class]])
-		[[OSPaneModel sharedInstance] removePane:self.pane];
+    OSPaneModel *model = [OSPaneModel sharedInstance];
+    if (![model.panes containsObject:self.pane]) return;
+    if ([self.pane isKindOfClass:[OSDesktopPane class]]) {
+        if ([model desktopPaneCount] > 1) [model removePane:self.pane];
+    }
 	else if([self.pane isKindOfClass:[OSAppPane class]])
 		[[(OSAppPane*)self.pane application] suspend];
 }

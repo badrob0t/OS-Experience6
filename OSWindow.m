@@ -1,4 +1,5 @@
 #import "OSWindow.h"
+#import "OverviewPolicy.h"
 #import "OSViewController.h"
 #import "missioncontrol/OSPaneThumbnail.h"
 
@@ -130,6 +131,17 @@
 	
 	}else if(gesture.state == UIGestureRecognizerStateEnded){
 
+        CGPoint delta = [gesture translationInView:controller.slider];
+        CGPoint velocity = [gesture velocityInView:controller.slider];
+        if (OSECloseSwipe(delta.x,delta.y,velocity.y,1,[self selectedThumbnailView] != nil)) {
+            self.transform = CGAffineTransformMakeScale(self.maxScale / 100, self.maxScale / 100);
+            CGRect frame = self.frame;
+            frame.origin = self.originBeforeGesture;
+            self.frame = frame;
+            [[OSThumbnailView sharedInstance] updatePressedThumbnails];
+            [self stopButtonPressed];
+            return;
+        }
 		if([self selectedThumbnailView] == nil){
 			[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseOut animations:^{
 				self.transform = CGAffineTransformScale(CGAffineTransformIdentity, self.maxScale * 0.01, self.maxScale * 0.01);

@@ -134,6 +134,7 @@
 
 
 	OSAppWindow *window = [[OSAppWindow alloc] initWithApplication:self.application];
+    if (!window) return;
 	window.hidden = true;
 	[[[OSPaneModel sharedInstance] firstDesktopPane] addSubview:window];
 	[window setDelegate:[[OSPaneModel sharedInstance] firstDesktopPane]];
