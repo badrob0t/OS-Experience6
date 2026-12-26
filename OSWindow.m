@@ -1,5 +1,4 @@
 #import "OSWindow.h"
-#import "OverviewPolicy.h"
 #import "OSViewController.h"
 #import "missioncontrol/OSPaneThumbnail.h"
 
@@ -127,27 +126,7 @@
 	
 	}else if(gesture.state == UIGestureRecognizerStateEnded){
 
-        CGPoint delta = [gesture translationInView:controller.slider];
-        CGPoint velocity = [gesture velocityInView:controller.slider];
-        if (OSECloseSwipe(delta.x,delta.y,velocity.y,1,[self selectedThumbnailView] != nil)) {
-            UIView *host = controller.slider;
-            CGFloat top = CGRectGetMinY(host.bounds) - MAX(0,CGRectGetMinY(host.frame));
-            CGPoint end = self.center;
-            end.y -= MAX(0,CGRectGetMaxY(self.frame) - top + 32);
-            [UIView animateWithDuration:0.19 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
-                self.center = end;
-            } completion:^(BOOL finished) {
-                if (self.superview != host) return;
-                if (finished) [self stopButtonPressed];
-                else if (controller.missionControlActive) {
-                    CGRect frame = self.frame;
-                    frame.origin = self.originBeforeGesture;
-                    self.frame = frame;
-                }
-            }];
-            [[OSThumbnailView sharedInstance] updatePressedThumbnails];
-            return;
-        }
+        // Windows can only be moved between desktops. Only the top row dismisses.
 		if([self selectedThumbnailView] == nil){
 			[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseOut animations:^{
 				self.transform = CGAffineTransformScale(CGAffineTransformIdentity, self.maxScale * 0.01, self.maxScale * 0.01);

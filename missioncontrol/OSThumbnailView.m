@@ -266,7 +266,7 @@
         card.upwardPan = NO;
         BOOL close = gesture.state == UIGestureRecognizerStateEnded &&
             [[OSViewController sharedInstance] missionControlIsActive] &&
-            OSECloseSwipe(delta.x,delta.y,velocity.y,0,0);
+            OSECloseThumbnail(delta.x,delta.y,velocity.y);
         if ([card.pane isKindOfClass:[OSDesktopPane class]] &&
             [[OSPaneModel sharedInstance] desktopPaneCount] <= 1) close = NO;
         if (!close) {

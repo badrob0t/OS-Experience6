@@ -26,14 +26,14 @@ static UIView *host;
 @end
 static NSInteger phase;
 static int closes;
-static CGFloat speed;
+static CGFloat speed, travel=-80;
 @interface OverviewWindow : OSWindow @end
 @implementation OverviewWindow
 -(void)stopButtonPressed { closes++; }
 @end
 @interface FakePan:NSObject @end
 @implementation FakePan
--(CGPoint)translationInView:(id)v{return CGPointMake(4,-80);}
+-(CGPoint)translationInView:(id)v{return CGPointMake(4,travel);}
 -(CGPoint)velocityInView:(id)v{return CGPointMake(0,speed);}
 -(NSInteger)state{return phase;}
 -(CGPoint)locationInView:(id)v{return CGPointMake(12,phase==1?20:10);}
@@ -65,17 +65,17 @@ for(int i=0;i<2;i++){
  printf("%s drag scale %.3f\n",active?"overview":"desktop",w.transform.a);
  phase=4;[w handleMCPanGesture:g];printf("cancel %.3f\n",w.transform.a);
 }
-for (int i=0;i<2;i++) {
-    active=i;
-    speed=-700;
+CGRect initial=w.frame;
+for (int i=0;i<3;i++) {
+    active=YES;
+    speed=i==0?-700:i==1?-80:-2500;
+    travel=i==2?-1200:-80;
     for (phase=1;phase<=3;phase++) [w handleMCPanGesture:g];
     [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.30]];
-    if (closes!=i) return 1;
+    if (closes || !CGRectEqualToRect(w.frame,initial) || w.transform.a!=.5) return 1;
 }
-if(CGRectGetMaxY(w.frame)>=0 || w.transform.a!=.5) return 5;
-puts("PASS: window moved above screen at unchanged scale");
-speed=-80;
-for (phase=1;phase<=3;phase++) [w handleMCPanGesture:g];
+puts("PASS: slow, fast and offscreen drags return window without quitting");
+[w stopButtonPressed];
 if (closes!=1) return 2;
-puts("PASS: only fast upward overview swipes close a window");
+puts("PASS: explicit close still reaches handler");
 }}
