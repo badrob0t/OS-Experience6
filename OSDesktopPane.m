@@ -103,7 +103,7 @@
 
 		if([gesture locationInView:self].x > self.bounds.size.width - snapMargin){ //Right side of screen
 			if(UIInterfaceOrientationIsLandscape([UIApp statusBarOrientation])){
-				if(!UIInterfaceOrientationIsPortrait([[(OSAppWindow*)window application] statusBarOrientation])){
+				if(![(OSAppWindow *)window usesAdaptiveLayout] && !UIInterfaceOrientationIsPortrait([[(OSAppWindow*)window application] statusBarOrientation])){
 					[[(OSAppWindow*)window application] rotateToInterfaceOrientation:UIInterfaceOrientationPortrait];
 					return;
 				}
@@ -114,7 +114,7 @@
 			}
 		}else if([gesture locationInView:self].x < snapMargin){
 			if(UIInterfaceOrientationIsLandscape([UIApp statusBarOrientation])){
-				if(!UIInterfaceOrientationIsPortrait([[(OSAppWindow*)window application] statusBarOrientation])){
+				if(![(OSAppWindow *)window usesAdaptiveLayout] && !UIInterfaceOrientationIsPortrait([[(OSAppWindow*)window application] statusBarOrientation])){
 					[[(OSAppWindow*)window application] rotateToInterfaceOrientation:UIInterfaceOrientationPortrait];
 					return;
 				}
@@ -141,6 +141,7 @@
 				options:UIViewAnimationOptionCurveEaseOut
 				animations:^{
 					appWindow.frame = self.snapIndicator.frame;
+                    [appWindow layoutIfNeeded];
 				}
 				completion:nil
 			];
@@ -154,6 +155,7 @@
 				options:UIViewAnimationOptionCurveEaseOut
 				animations:^{
 					appWindow.frame = self.snapIndicator.frame;
+                    [appWindow layoutIfNeeded];
 				}
 				completion:nil
 			];

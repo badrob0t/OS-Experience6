@@ -34,9 +34,16 @@ int main(void) { @autoreleasepool {
         if (fabs(MIN(toolbar.size.width,toolbar.size.height)-22)>0.1) return 8;
         CGPoint hit=[root convertPoint:[root convertPoint:CGPointMake(20,42) toView:window] fromView:window];
         if (fabs(hit.x-20)>0.1 || fabs(hit.y-42)>0.1) return 9;
+        for (int step=0;step<=60;step++) {
+            CGSize target=CGSizeMake(512-step*2,708-step*4);
+            if (!applySize(root,size,target,i)) return 10;
+            CGPoint pt=[root convertPoint:CGPointZero toView:window];
+            if (fabs(pt.x-start.x)>.1 || fabs(pt.y-start.y)>.1) return 11;
+            if (bar.bounds.size.width!=2*target.width || root.bounds.size.height!=2*(target.height-20)) return 12;
+        }
         restoreRoot();
         if (bar.bounds.size.width!=size.width || root.bounds.size.height!=size.height-20) return 5;
         [bar release];[root release];[window release];
     }
-    puts("PASS: four orientations, fixed 50% toolbar, touch conversion, restored layout, notification");
+    puts("PASS: 512x708 snap, 244 live sizes, four orientations, fixed 50% toolbar, touch conversion, restored layout, notification");
 }}

@@ -5,6 +5,7 @@
 // The host surface remains screen-sized. Preserve the root view's top-left
 // corner in its own coordinate system, including status bar insets.
 static int requestToken=-1, replyToken=-1;
+static int cachedMode=-1;
 static UIView *resized;
 static CGRect original;
 static CGPoint originalCenter;
@@ -41,7 +42,7 @@ static BOOL applySize(UIView *root,CGSize screen,CGSize target,UIInterfaceOrient
     CGSize delta=CGSizeApplyAffineTransform(CGSizeMake((visible.width-original.size.width)*0.5,
         (visible.height-original.size.height)*0.5),originalTransform);
     CGAffineTransform half=CGAffineTransformScale(originalTransform,0.5,0.5);
-    root.transform=half;
+    if (!CGAffineTransformEqualToTransform(root.transform,half)) root.transform=half;
     root.bounds=b;
     root.center=CGPointMake(originalCenter.x+delta.width,originalCenter.y+delta.height);
     [root setNeedsLayout];
@@ -75,7 +76,8 @@ static void syncViewport(void) {
     [UIView setAnimationsEnabled:NO];
     unsigned reason=0;
     @try {
-        int mode=OSEAppMode(key);
+        if (cachedMode<0) cachedMode=OSEAppMode(key);
+        int mode=cachedMode;
         UIView *root=contentRoot(app.keyWindow,screen);
         if (!root) for (UIWindow *candidate in app.windows) {
             root=contentRoot(candidate,screen);
@@ -104,11 +106,16 @@ void OSEStartViewport(void) {
     if (notify_register_dispatch(OSEChannel(key,NO).UTF8String,&requestToken,dispatch_get_main_queue(),^(int token){
         syncViewport();
     })!=NOTIFY_STATUS_OK) { notify_cancel(replyToken);replyToken=-1;return; }
+    int modeToken;
+    notify_register_dispatch(OSEModeChanged,&modeToken,dispatch_get_main_queue(),^(int token){
+        cachedMode=-1;
+        syncViewport();
+    });
     NSNotificationCenter *nc=[NSNotificationCenter defaultCenter];
     for (NSString *name in @[UIApplicationDidBecomeActiveNotification,UIApplicationDidChangeStatusBarOrientationNotification,UIApplicationWillChangeStatusBarOrientationNotification]) {
         [nc addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *n){
             if ([n.name isEqual:UIApplicationWillChangeStatusBarOrientationNotification]) restoreRoot();
-            else dispatch_async(dispatch_get_main_queue(),^{syncViewport();});
+            else dispatch_async(dispatch_get_main_queue(),^{cachedMode=-1;syncViewport();});
         }];
     }
 }

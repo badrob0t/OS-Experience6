@@ -45,11 +45,33 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
     if (_leavingWindow || !_requestedSize || notify_get_state(_ackToken,&reply)!=NOTIFY_STATUS_OK) return;
     unsigned reason=reply>>48;
     if ((reply & 0xffffffffffffULL)!=_requestedSize) return;
+    BOOL changed=(_nativeSize!=(reason==0));
     _nativeSize=reason==0;
+    if (_resizing && !changed) return;
     NSLog(@"OSEViewport %@ code=%u",_nativeSize?@"layout applied":@"scale fallback",reason);
     [self setNeedsLayout];
 }
+- (BOOL)usesAdaptiveLayout { return _windowMode!=0; }
+- (void)sendViewportSize {
+    if (_leavingWindow || !_windowMode || self.appView.superview!=self) return;
+    uint64_t target=OSEViewportSize(_windowMode,self.application.statusBarOrientation,
+        self.bounds.size.width,self.bounds.size.height-self.windowBar.bounds.size.height);
+    if (_requestedSize==target) return;
+    _requestedSize=target;
+    if (!target && _nativeSize) { _nativeSize=NO; [self setNeedsLayout]; }
+    OSESendSize(_sizeToken,OSEChannel(self.application.bundleIdentifier,NO),target);
+}
+- (void)stopLiveResize {
+    [_resizeLink invalidate];
+    [_resizeLink release]; _resizeLink=nil;
+    _resizing=NO;
+}
+- (void)resizeTick:(CADisplayLink *)link {
+    if (!self.window || _leavingWindow || !_resizing) { [self stopLiveResize]; return; }
+    [self sendViewportSize];
+}
 - (void)endViewport {
+    [self stopLiveResize];
     if (_leavingWindow) return;
     _leavingWindow=YES;
     CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDarwinNotifyCenter(),self);
@@ -107,7 +129,7 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
 
 - (void)applicationDidRotate{
 
-    if (_windowMode==1) { [self setNeedsLayout]; return; }
+    if (_windowMode) { [self setNeedsLayout]; return; }
 	[self layoutSubviews];
 
 	[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
@@ -145,7 +167,17 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
 - (void)handleResizePanGesture:(UIPanGestureRecognizer*)gesture{
 
     _resizing=gesture.state==UIGestureRecognizerStateBegan || gesture.state==UIGestureRecognizerStateChanged;
-    if (!_resizing) { [self setNeedsLayout]; return; }
+    if (!_resizing) {
+        [self stopLiveResize];
+        [self sendViewportSize];
+        [self setNeedsLayout];
+        return;
+    }
+    if (_windowMode && !_resizeLink) {
+        _resizeLink=[[CADisplayLink displayLinkWithTarget:self selector:@selector(resizeTick:)] retain];
+        _resizeLink.frameInterval=2;
+        [_resizeLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+    }
 	if([gesture state] == UIGestureRecognizerStateBegan){
 		[[self delegate] window:self didRecieveResizePanGesture:gesture];
 	}else if([gesture state] == UIGestureRecognizerStateChanged){
@@ -159,8 +191,9 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
             CGSize display=[UIScreen mainScreen].bounds.size;
             if (UIInterfaceOrientationIsLandscape(self.application.statusBarOrientation))
                 display=CGSizeMake(display.height,display.width);
-            frame.size.width=MIN(display.width,MAX(320,frame.size.width));
-            frame.size.height=MIN(display.height+40,MAX(280,frame.size.height));
+            frame.origin.x=self.resizeAnchor.x;
+            frame.size.width=MIN(display.width,MAX(320,round(frame.size.width)));
+            frame.size.height=MIN(display.height+40,MAX(280,round(frame.size.height)));
             frame.origin.y=MAX(20,self.resizeAnchor.y-frame.size.height);
             self.frame=frame;
             return;
@@ -286,15 +319,7 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
 
 	self.appView.transform = CGAffineTransformRotate(CGAffineTransformIdentity, DegreesToRadians(appViewDegrees));
 
-    if (!_leavingWindow && _windowMode && !_resizing) {
-        uint64_t target=OSEViewportSize(_windowMode,self.application.statusBarOrientation,
-            self.bounds.size.width,self.bounds.size.height-self.windowBar.bounds.size.height);
-        if (_requestedSize!=target) {
-            _requestedSize=target;
-            if (!target) _nativeSize=NO;
-            OSESendSize(_sizeToken,OSEChannel(self.application.bundleIdentifier,NO),target);
-        }
-    }
+    if (!_resizing) [self sendViewportSize];
     self.clipsToBounds=_nativeSize;
     if (_nativeSize) {
         CGRect host=self.appView.frame;
