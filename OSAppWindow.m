@@ -28,7 +28,8 @@ static void appReady(CFNotificationCenterRef c,void *observer,CFStringRef name,c
 - (void)appReady {
     uint64_t state=0;
     if (_leavingWindow || _readyToken<0 || notify_get_state(_readyToken,&state)!=NOTIFY_STATUS_OK) return;
-    _statusInset=MIN(40,state&255);
+    _reportedInset=MIN(40,state&255);
+    _statusInset=_hideBar?_reportedInset:0;
     NSLog(@"OSEViewport inset=%d activated=%d orientation=%d",(int)_statusInset,!!(state&256),(int)self.application.statusBarOrientation);
     if (state&256) [self applyWindowOrientation];
     [self setNeedsLayout];
@@ -74,6 +75,12 @@ static void appReady(CFNotificationCenterRef c,void *observer,CFStringRef name,c
 - (void)readWindowMode {
     if (_leavingWindow) return;
     NSString *key=self.application.bundleIdentifier;
+    BOOL hide=OSEHideBar(key);
+    if (hide!=_hideBar) {
+        _hideBar=hide;
+        _statusInset=hide?_reportedInset:0;
+        [self setNeedsLayout];
+    }
     int choice=OSEAppOrientation(key);
     if (choice!=_orientationChoice) {
         _orientationChoice=choice;
@@ -157,7 +164,7 @@ static void appReady(CFNotificationCenterRef c,void *observer,CFStringRef name,c
 		return nil;
 
     _orientationChoice=orientationChoice;
-    _statusInset=20;
+    _reportedInset=20;
     _readyToken=_windowToken=_sizeToken=_ackToken=-1;
 	self.backgroundColor = [UIColor blackColor];
 
@@ -181,9 +188,6 @@ static void appReady(CFNotificationCenterRef c,void *observer,CFStringRef name,c
 	self.appView.frame = frame;
 	[self addSubview:self.appView];
 
-	UILongPressGestureRecognizer *rotateRecognizer = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(expandButtonHeld:)];
-	[self.expandButton.view addGestureRecognizer:rotateRecognizer];
-	[rotateRecognizer release];
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),self,viewportNotice,
         CFSTR(OSEModeChanged),NULL,CFNotificationSuspensionBehaviorDeliverImmediately);
     if (notify_register_check(OSEReadyChannel(application.bundleIdentifier).UTF8String,&_readyToken)!=NOTIFY_STATUS_OK) _readyToken=-1;
@@ -225,16 +229,6 @@ static void appReady(CFNotificationCenterRef c,void *observer,CFStringRef name,c
 
 	}completion:^(BOOL finished){}];
 
-}
-
-- (void)expandButtonHeld:(UILongPressGestureRecognizer*)gesture{
-	if([gesture state] == UIGestureRecognizerStateBegan){
-		if(UIInterfaceOrientationIsPortrait([[self application] statusBarOrientation])){
-			[[self application] rotateToInterfaceOrientation:UIInterfaceOrientationLandscapeLeft];
-		}else{
-			[[self application] rotateToInterfaceOrientation:UIInterfaceOrientationPortrait];
-		}
-	}
 }
 
 - (void)handleResizePanGesture:(UIPanGestureRecognizer*)gesture{

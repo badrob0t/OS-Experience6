@@ -8,6 +8,7 @@ static int requestToken=-1, replyToken=-1;
 static int windowToken=-1;
 static int readyToken=-1;
 static int cachedMode=-1;
+static BOOL hideBar;
 static UIView *resized;
 static CGRect original;
 static CGPoint originalCenter;
@@ -40,6 +41,7 @@ static BOOL applySize(UIView *root,CGSize screen,CGSize target,UIInterfaceOrient
     // Keep the app surface at 1:1. UIKit converts touches through this
     // fixed transform, while the content gets twice as many logical points.
     CGSize visible=target;
+    if (!hideBar) visible.height-=MAX(0,screen.height-original.size.height);
     b.size=CGSizeMake(2*visible.width,2*visible.height);
     CGSize delta=CGSizeApplyAffineTransform(CGSizeMake((visible.width-original.size.width)*0.5,
         (visible.height-original.size.height)*0.5),originalTransform);
@@ -78,7 +80,7 @@ static void syncViewport(void) {
     [UIView setAnimationsEnabled:NO];
     unsigned reason=0;
     @try {
-        if (cachedMode<0) cachedMode=OSEAppMode(key);
+        if (cachedMode<0) { cachedMode=OSEAppMode(key); hideBar=OSEHideBar(key); }
         int mode=cachedMode;
         UIView *root=contentRoot(app.keyWindow,screen);
         if (!root) for (UIWindow *candidate in app.windows) {

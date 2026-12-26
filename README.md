@@ -1,6 +1,6 @@
 # OS Experience6
 
-Windowed multitasking for iPad on iOS 6.1.x. Windows open in portrait by default. Choose orientation and display mode per app in OS Experience6 settings. Adaptive layout keeps supported apps at 50% scale.
+Windowed multitasking for iPad on iOS 6.1.x. Windows open in portrait by default. Choose orientation, display mode and status bar visibility per app in OS Experience6 settings. Adaptive layout keeps supported apps at 50% scale.
 
 [Install via Cydia](https://badrob0t.github.io/cydia/) · [Русский](README.ru.md)
 
@@ -14,7 +14,6 @@ Windowed multitasking for iPad on iOS 6.1.x. Windows open in portrait by default
 | Drag the title bar | Move the window |
 | In landscape, drag the window to the left or right edge | Snap the window to half the screen |
 | Drag the arrows | Resize the window |
-| Hold the arrows | Rotate the app 90° |
 | Tap the arrows on a window | Go full screen |
 | Swipe left or right with four fingers | Switch between desktops and full-screen apps |
 | Swipe up with four fingers | Open Mission Control. If the title bar is visible, the first swipe hides it |

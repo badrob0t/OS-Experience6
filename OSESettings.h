@@ -23,3 +23,10 @@ static inline NSString *OSEOrientationKey(NSString *identifier) {
 static inline int OSEAppOrientation(NSString *identifier) {
     return (int)OSEValue(OSEOrientationKey(identifier),0,0,2);
 }
+
+static inline NSString *OSEHideBarKey(NSString *identifier) {
+    return [@"WindowHideStatusBar." stringByAppendingString:identifier ?: @""];
+}
+static inline BOOL OSEHideBar(NSString *identifier) {
+    return OSEValue(OSEHideBarKey(identifier),[identifier isEqual:@"com.apple.Preferences"],0,1)!=0;
+}

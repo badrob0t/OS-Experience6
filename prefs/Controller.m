@@ -83,10 +83,18 @@ extern CFStringRef SBSCopyLocalizedApplicationNameForDisplayIdentifier(CFStringR
         [row setValues:@[@0,@1,@2] titles:i?@[@"Портретная",@"Альбомная",@"Как в приложении"]:@[@"Масштаб",@"Адаптивный",@"Авто"]];
         [rows addObject:row];
     }
+    PSSpecifier *bar=[PSSpecifier preferenceSpecifierNamed:@"Скрывать строку состояния" target:self set:@selector(setOption:forSpecifier:) get:@selector(option:) detail:Nil cell:6 edit:Nil];
+    [bar setProperty:OSEHideBarKey(key) forKey:@"oseOption"];
+    [bar setProperty:key forKey:@"oseBarBundle"];
+    [rows addObject:bar];
     [self setValue:rows forKey:@"_specifiers"];
     return rows;
 }
-- (id)option:(PSSpecifier *)s {return @((int)OSEValue([s propertyForKey:@"oseOption"],0,0,2));}
+- (id)option:(PSSpecifier *)s {
+    NSString *bundle=[s propertyForKey:@"oseBarBundle"];
+    if (bundle) return @(OSEHideBar(bundle));
+    return @((int)OSEValue([s propertyForKey:@"oseOption"],0,0,2));
+}
 - (void)setOption:(NSNumber *)value forSpecifier:(PSSpecifier *)s {
     NSString *key=[s propertyForKey:@"oseOption"];
     if (key && [@[@0,@1,@2] containsObject:value] && [self save:value key:key])
