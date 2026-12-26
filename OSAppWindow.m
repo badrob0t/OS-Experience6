@@ -43,9 +43,10 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
 - (void)sizeApplied {
     uint64_t reply=0;
     if (_leavingWindow || !_requestedSize || notify_get_state(_ackToken,&reply)!=NOTIFY_STATUS_OK) return;
-    if (reply && reply!=_requestedSize) return;
-    _nativeSize=(reply!=0);
-    NSLog(@"OSEViewport %@",_nativeSize?@"layout applied":@"scale fallback");
+    unsigned reason=reply>>48;
+    if ((reply & 0xffffffffffffULL)!=_requestedSize) return;
+    _nativeSize=reason==0;
+    NSLog(@"OSEViewport %@ code=%u",_nativeSize?@"layout applied":@"scale fallback",reason);
     [self setNeedsLayout];
 }
 - (void)endViewport {

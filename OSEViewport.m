@@ -41,6 +41,18 @@ static BOOL applySize(UIView *root,CGSize screen,CGSize target,UIInterfaceOrient
     [root layoutIfNeeded];
     return CGSizeEqualToSize(root.bounds.size,b.size);
 }
+static UIView *contentRoot(UIWindow *window,CGSize screen) {
+    if (!window || window.windowLevel!=UIWindowLevelNormal || window.hidden) return nil;
+    if (resized && resized.window==window) return resized;
+    UIViewController *controller=window.rootViewController;
+    if (controller.isViewLoaded && controller.view.window==window) return controller.view;
+    // Older UIKit apps install their content directly under UIWindow.
+    for (UIView *v in window.subviews) {
+        if (!v.hidden && fabs(v.bounds.size.width-screen.width)<=2 &&
+            fabs(v.bounds.size.height-screen.height)<=48) return v;
+    }
+    return nil;
+}
 static void syncViewport(void) {
     uint64_t value=0;
     if (requestToken<0 || notify_get_state(requestToken,&value)!=NOTIFY_STATUS_OK) return;
@@ -54,19 +66,29 @@ static void syncViewport(void) {
     BOOL ok=NO;
     BOOL animations=[UIView areAnimationsEnabled];
     [UIView setAnimationsEnabled:NO];
+    unsigned reason=0;
     @try {
-        UIWindow *window=app.keyWindow;
-        if (value && value==OSEViewportSize(OSEAppMode(key),o,target.width,target.height) &&
-            target.width<=screen.width && target.height<=screen.height && window.windowLevel==UIWindowLevelNormal &&
-            [window.rootViewController isViewLoaded]) {
-            ok=applySize(window.rootViewController.view,screen,target,o);
+        int mode=OSEAppMode(key);
+        UIView *root=contentRoot(app.keyWindow,screen);
+        if (!root) for (UIWindow *candidate in app.windows) {
+            root=contentRoot(candidate,screen);
+            if (root) break;
+        }
+        if (!mode) reason=1;
+        else if ((value>>32)!=o) reason=2;
+        else if (value!=OSEViewportSize(mode,o,target.width,target.height) ||
+                 target.width>screen.width || target.height>screen.height) reason=3;
+        else if (!root) reason=4;
+        else {
+            ok=applySize(root,screen,target,o);
+            if (!ok) reason=5;
         }
         if (!ok) restoreRoot();
     } @catch (NSException *exception) {
         @try { restoreRoot(); } @catch (NSException *ignored) {}
-        ok=NO;
+        ok=NO; reason=6;
     } @finally { [UIView setAnimationsEnabled:animations]; }
-    OSESendSize(replyToken,OSEChannel(key,YES),ok?value:0);
+    OSESendSize(replyToken,OSEChannel(key,YES),value?(value|((uint64_t)reason<<48)):0);
 }
 void OSEStartViewport(void) {
     NSString *key=[NSBundle mainBundle].bundleIdentifier;
