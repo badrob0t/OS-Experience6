@@ -39,7 +39,7 @@ int main(void) { @autoreleasepool {
             if (!applySize(root,size,target,i)) return 10;
             CGPoint pt=[root convertPoint:CGPointZero toView:window];
             if (fabs(pt.x-start.x)>.1 || fabs(pt.y-start.y)>.1) return 11;
-            if (bar.bounds.size.width!=2*target.width || root.bounds.size.height!=2*(target.height-inset)) return 12;
+            if (bar.bounds.size.width!=2*target.width || root.bounds.size.height!=2*target.height) return 12;
         }
         restoreRoot();
         if (bar.bounds.size.width!=size.width || root.bounds.size.height!=size.height-inset) return 5;

@@ -7,7 +7,8 @@
     int _orientationChoice;
     unsigned _rotationRequest;
     BOOL _awaitingOrientation;
-    int _windowToken, _sizeToken, _ackToken, _windowMode;
+    CGFloat _statusInset;
+    int _readyToken, _windowToken, _sizeToken, _ackToken, _windowMode;
     uint64_t _requestedSize;
     CADisplayLink *_resizeLink;
     BOOL _nativeSize, _resizing, _leavingWindow;

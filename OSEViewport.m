@@ -6,7 +6,7 @@
 // corner in its own coordinate system, including status bar insets.
 static int requestToken=-1, replyToken=-1;
 static int windowToken=-1;
-static BOOL windowed, priorHidden;
+static int readyToken=-1;
 static int cachedMode=-1;
 static UIView *resized;
 static CGRect original;
@@ -39,7 +39,7 @@ static BOOL applySize(UIView *root,CGSize screen,CGSize target,UIInterfaceOrient
     CGRect b=original;
     // Keep the app surface at 1:1. UIKit converts touches through this
     // fixed transform, while the content gets twice as many logical points.
-    CGSize visible=CGSizeMake(target.width,target.height-(screen.height-original.size.height));
+    CGSize visible=target;
     b.size=CGSizeMake(2*visible.width,2*visible.height);
     CGSize delta=CGSizeApplyAffineTransform(CGSizeMake((visible.width-original.size.width)*0.5,
         (visible.height-original.size.height)*0.5),originalTransform);
@@ -101,22 +101,14 @@ static void syncViewport(void) {
     } @finally { [UIView setAnimationsEnabled:animations]; }
     OSESendSize(replyToken,OSEChannel(key,YES),value?(value|((uint64_t)reason<<48)):0);
 }
-// Runs only in the app. SpringBoard keeps its own status bar.
-static void syncWindow(void) {
+// Report the app's own bar without changing its fullscreen preferences.
+static void syncWindow(BOOL activated) {
     uint64_t active=0;
     UIApplication *app=[UIApplication sharedApplication];
-    if (app && windowToken>=0 && notify_get_state(windowToken,&active)==NOTIFY_STATUS_OK) {
-        if (active && !windowed) priorHidden=app.statusBarHidden;
-        if (active || windowed) {
-            windowed=active!=0;
-            BOOL hidden=windowed || priorHidden;
-            if (app.statusBarHidden!=hidden) {
-                restoreRoot();
-                [app setStatusBarHidden:hidden withAnimation:UIStatusBarAnimationNone];
-                [app.keyWindow layoutIfNeeded];
-            }
-        }
-    }
+    if (!app || windowToken<0 || notify_get_state(windowToken,&active)!=NOTIFY_STATUS_OK || !active) return;
+    CGSize bar=app.statusBarFrame.size;
+    unsigned inset=app.statusBarHidden?0:MIN(40,roundf(MIN(bar.width,bar.height)));
+    OSESendSize(readyToken,OSEReadyChannel([NSBundle mainBundle].bundleIdentifier),inset|(activated?256:0));
     syncViewport();
 }
 void OSEStartViewport(void) {
@@ -126,8 +118,9 @@ void OSEStartViewport(void) {
     if (notify_register_dispatch(OSEChannel(key,NO).UTF8String,&requestToken,dispatch_get_main_queue(),^(int token){
         syncViewport();
     })!=NOTIFY_STATUS_OK) { notify_cancel(replyToken);replyToken=-1;return; }
+    if (notify_register_check(OSEReadyChannel(key).UTF8String,&readyToken)!=NOTIFY_STATUS_OK) readyToken=-1;
     if (notify_register_dispatch(OSEWindowChannel(key).UTF8String,&windowToken,dispatch_get_main_queue(),^(int token){
-        syncWindow();
+        syncWindow(NO);
     })!=NOTIFY_STATUS_OK) windowToken=-1;
     int modeToken;
     notify_register_dispatch(OSEModeChanged,&modeToken,dispatch_get_main_queue(),^(int token){
@@ -138,7 +131,10 @@ void OSEStartViewport(void) {
     for (NSString *name in @[UIApplicationDidFinishLaunchingNotification,UIApplicationDidBecomeActiveNotification,UIApplicationDidChangeStatusBarFrameNotification,UIApplicationDidChangeStatusBarOrientationNotification,UIApplicationWillChangeStatusBarOrientationNotification]) {
         [nc addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *n){
             if ([n.name isEqual:UIApplicationWillChangeStatusBarOrientationNotification]) restoreRoot();
-            else dispatch_async(dispatch_get_main_queue(),^{cachedMode=-1;syncWindow();});
+            else dispatch_async(dispatch_get_main_queue(),^{
+                cachedMode=-1;
+                syncWindow([n.name isEqual:UIApplicationDidBecomeActiveNotification]);
+            });
         }];
     }
 }
