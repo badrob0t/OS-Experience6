@@ -8,12 +8,14 @@ static int requestToken=-1, replyToken=-1;
 static UIView *resized;
 static CGRect original;
 static CGPoint originalCenter;
+static CGAffineTransform originalTransform;
 static UIInterfaceOrientation savedOrientation;
 static void restoreRoot(void) {
     if (!resized) return;
     UIView *root=resized;
     resized=nil;
     @try {
+        root.transform=originalTransform;
         root.bounds=original;
         root.center=originalCenter;
         [root setNeedsLayout];
@@ -26,20 +28,25 @@ static BOOL applySize(UIView *root,CGSize screen,CGSize target,UIInterfaceOrient
         restoreRoot();
         original=root.bounds;
         originalCenter=root.center;
+        originalTransform=root.transform;
         if (fabs(original.size.width-screen.width)>2 || fabs(original.size.height-screen.height)>48) return NO;
         resized=[root retain];
         savedOrientation=orientation;
     }
     CGRect b=original;
-    b.size.width=target.width;
-    b.size.height=target.height-(screen.height-original.size.height);
-    CGSize delta=CGSizeApplyAffineTransform(CGSizeMake((b.size.width-original.size.width)*0.5,
-        (b.size.height-original.size.height)*0.5),root.transform);
+    // Keep the app surface at 1:1. UIKit converts touches through this
+    // fixed transform, while the content gets twice as many logical points.
+    CGSize visible=CGSizeMake(target.width,target.height-(screen.height-original.size.height));
+    b.size=CGSizeMake(2*visible.width,2*visible.height);
+    CGSize delta=CGSizeApplyAffineTransform(CGSizeMake((visible.width-original.size.width)*0.5,
+        (visible.height-original.size.height)*0.5),originalTransform);
+    CGAffineTransform half=CGAffineTransformScale(originalTransform,0.5,0.5);
+    root.transform=half;
     root.bounds=b;
     root.center=CGPointMake(originalCenter.x+delta.width,originalCenter.y+delta.height);
     [root setNeedsLayout];
     [root layoutIfNeeded];
-    return CGSizeEqualToSize(root.bounds.size,b.size);
+    return CGSizeEqualToSize(root.bounds.size,b.size) && CGAffineTransformEqualToTransform(root.transform,half);
 }
 static UIView *contentRoot(UIWindow *window,CGSize screen) {
     if (!window || window.windowLevel!=UIWindowLevelNormal || window.hidden) return nil;

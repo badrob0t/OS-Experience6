@@ -48,6 +48,7 @@
 - (void)animateIconLaunch:(SBIconView*)iconView;
 - (void)menuButtonPressed;
 - (BOOL)oseUsesAutomaticDock;
+- (void)oseMovingDockIcon:(BOOL)moving;
 - (void)setDockPercentage:(float)percentage;
 - (void)setMissionControlActive:(BOOL)active animated:(BOOL)animated;
 - (CGRect)missionControlWindowConstraints;

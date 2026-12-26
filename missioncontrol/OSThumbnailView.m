@@ -212,7 +212,11 @@
 - (void)oseSelect:(UITapGestureRecognizer *)tap {
     OSPaneThumbnail *t=(OSPaneThumbnail *)tap.view;
     if(t.closeboxVisible) { [t setCloseboxVisible:NO animated:YES]; return; }
-    [[OSSlider sharedInstance] scrollToPane:t.pane animated:YES];
+    OSViewController *controller=[OSViewController sharedInstance];
+    if (!controller.missionControlActive || controller.missionControlAnimating || t.swipeClosing ||
+        ![[[OSPaneModel sharedInstance] panes] containsObject:t.pane]) return;
+    [[OSSlider sharedInstance] scrollToPane:t.pane animated:NO];
+    [controller setMissionControlActive:NO animated:YES];
 }
 - (void)handleThumbnailLongPress:(UILongPressGestureRecognizer *)gesture{
 

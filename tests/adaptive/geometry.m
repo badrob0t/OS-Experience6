@@ -24,12 +24,19 @@ int main(void) { @autoreleasepool {
         bar.autoresizingMask=UIViewAutoresizingFlexibleWidth;
         [root addSubview:bar];
         CGPoint start=[root convertPoint:CGPointZero toView:window];
-        if (!applySize(root,size,CGSizeMake(384,512),i) || bar.bounds.size.width!=384 || bar.bounds.size.height!=44) return 3;
+        if (!applySize(root,size,CGSizeMake(384,512),i) || bar.bounds.size.width!=768 || bar.bounds.size.height!=44) return 3;
         CGPoint after=[root convertPoint:CGPointZero toView:window];
         if (fabs(start.x-after.x)>0.1 || fabs(start.y-after.y)>0.1) return 4;
+        CGRect toolbar=[bar convertRect:bar.bounds toView:window];
+        if (fabs(MIN(toolbar.size.width,toolbar.size.height)-22)>0.1) return 6;
+        if (!applySize(root,size,CGSizeMake(490,420),i) || bar.bounds.size.width!=980) return 7;
+        toolbar=[bar convertRect:bar.bounds toView:window];
+        if (fabs(MIN(toolbar.size.width,toolbar.size.height)-22)>0.1) return 8;
+        CGPoint hit=[root convertPoint:[root convertPoint:CGPointMake(20,42) toView:window] fromView:window];
+        if (fabs(hit.x-20)>0.1 || fabs(hit.y-42)>0.1) return 9;
         restoreRoot();
         if (bar.bounds.size.width!=size.width || root.bounds.size.height!=size.height-20) return 5;
         [bar release];[root release];[window release];
     }
-    puts("PASS: four orientations, fixed toolbar, restored layout, notification");
+    puts("PASS: four orientations, fixed 50% toolbar, touch conversion, restored layout, notification");
 }}

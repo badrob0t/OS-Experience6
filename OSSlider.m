@@ -85,7 +85,7 @@
 		}
 	}
 
-	[[OSViewController sharedInstance] setMissionControlActive:false animated:true]; 
+
 }
 
 

@@ -12,7 +12,7 @@
 }
 
 - (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event{
-	if(self.direction == UISwipeGestureRecognizerDirectionUp && [[OSViewController sharedInstance] missionControlIsActive]){
+	if([[OSViewController sharedInstance] missionControlIsActive]){
 		self.state = UIGestureRecognizerStateFailed;
 		return;
 	}

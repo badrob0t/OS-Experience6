@@ -9,6 +9,8 @@
 @interface OSViewController ()
 @property(nonatomic,assign) BOOL oseAuto, oseRevealed;
 @property(nonatomic,retain) UIView *oseEdge;
+@property(nonatomic,assign) UITapGestureRecognizer *overviewTap;
+@property(nonatomic,assign) BOOL movingDockIcon;
 @end
 @implementation OSViewController
 @synthesize slider = _slider;
@@ -65,7 +67,21 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
     [self.slider updateDockPosition];
 }
 
+- (void)osePickDesktop:(UITapGestureRecognizer *)tap {
+    if (!self.missionControlActive || self.missionControlAnimating || self.launchpadActive ||
+        tap.state!=UIGestureRecognizerStateRecognized || self.slider.dragging || self.slider.decelerating) return;
+    if (self.slider.currentPane) [self setMissionControlActive:NO animated:YES];
+}
+- (void)oseMovingDockIcon:(BOOL)moving {
+    if (self.movingDockIcon==moving) return;
+    self.movingDockIcon=moving;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(oseDismiss) object:nil];
+    if (!moving && self.oseAuto && self.oseRevealed)
+        [self performSelector:@selector(oseDismiss) withObject:nil afterDelay:3.0];
+}
+
 - (void)oseDismiss {
+    if (self.movingDockIcon) return;
     self.oseRevealed=NO;
     [UIView animateWithDuration:0.23 delay:0 options:UIViewAnimationOptionBeginFromCurrentState|UIViewAnimationOptionCurveEaseIn
         animations:^{ [self.slider updateDockPosition]; } completion:nil];
@@ -139,6 +155,7 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 
 - (void)setMissionControlActive:(BOOL)active{
     _missionControlActive = active;
+    self.overviewTap.enabled=active;
 
     CPDistributedMessagingCenter *messagingCenter;
     messagingCenter = [CPDistributedMessagingCenter centerNamed:@"com.eswick.osexperience.backboardserver"];
@@ -372,6 +389,12 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 
 	self.slider = [OSSlider sharedInstance];
 	[self.view addSubview:self.slider];
+    UITapGestureRecognizer *pick=[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(osePickDesktop:)];
+    pick.enabled=NO;
+    pick.cancelsTouchesInView=NO;
+    [self.slider addGestureRecognizer:pick];
+    self.overviewTap=pick;
+    [pick release];
 
 	OSDesktopPane *desktopPane = [[OSDesktopPane alloc] init];
     [[OSPaneModel sharedInstance] addPaneToBack:desktopPane];

@@ -72,7 +72,7 @@ extern CFStringRef SBSCopyLocalizedApplicationNameForDisplayIdentifier(CFStringR
     if (cached) return cached;
     NSMutableArray *rows=[NSMutableArray array];
     PSSpecifier *group=[PSSpecifier emptyGroupSpecifier];
-    [group setProperty:@"Масштаб уменьшает всё окно. Адаптивный режим меняет разметку после отпускания стрелок. Авто использует масштаб в узких окнах. Если кнопки обрезаны, верните масштаб." forKey:@"footerText"];
+    [group setProperty:@"Масштаб уменьшает всё окно. Адаптивный режим сохраняет масштаб 50% и меняет разметку после отпускания стрелок. Авто использует масштаб в узких окнах. Если кнопки обрезаны, верните масштаб." forKey:@"footerText"];
     [rows addObject:group];
     NSArray *ids=[(NSArray *)SBSCopyApplicationDisplayIdentifiers(NO,NO) autorelease];
     NSMutableDictionary *names=[NSMutableDictionary dictionary];

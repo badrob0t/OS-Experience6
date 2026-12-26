@@ -549,7 +549,90 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 
 
 
+// SpringBoard moves the grabbed icon into its own content view, which
+// is transparent outside Launchpad. Mirror just that icon during the drag.
+static UIImageView *dockDragImage;
+static SBIconView *dockDragSource;
+
+static SBIconView *dockIconForItem(UIView *container,id item) {
+    for (UIView *view in container.subviews) {
+        if ([view isKindOfClass:objc_getClass("SBIconView")]) {
+            SBIconView *icon=(SBIconView *)view;
+            if (icon==item || icon.icon==item) return icon;
+        } else {
+            SBIconView *found=dockIconForItem(view,item);
+            if (found) return found;
+        }
+    }
+    return nil;
+}
+
+static void finishDockDrag(void) {
+    if (!dockDragImage) return;
+    [dockDragImage removeFromSuperview];
+    [dockDragImage release]; dockDragImage=nil;
+    [dockDragSource release]; dockDragSource=nil;
+    [[OSViewController sharedInstance] oseMovingDockIcon:NO];
+}
+
+static void beginDockDrag(SBIconView *icon) {
+    if (!icon || dockDragSource==icon) return;
+    OSViewController *vc=[OSViewController sharedInstance];
+    if (vc.launchpadActive || vc.launchpadAnimating || ![icon isDescendantOfView:vc.dock]) return;
+    CGSize size=icon.bounds.size;
+    if (size.width<=0 || size.height<=0 || size.width>256 || size.height>256) return;
+    finishDockDrag();
+    UIGraphicsBeginImageContextWithOptions(size,NO,0);
+    CGContextRef context=UIGraphicsGetCurrentContext();
+    if (context) [icon.layer renderInContext:context];
+    UIImage *image=UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    if (!image) return;
+    dockDragSource=[icon retain];
+    dockDragImage=[[UIImageView alloc] initWithImage:image];
+    dockDragImage.userInteractionEnabled=NO;
+    dockDragImage.center=[icon.superview convertPoint:icon.center toView:vc.view];
+    [vc.view addSubview:dockDragImage];
+    [vc oseMovingDockIcon:YES];
+}
+
+%hook SBIconView
+- (void)setIsGrabbed:(BOOL)grabbed {
+    if (grabbed) beginDockDrag(self);
+    %orig;
+    if (!grabbed && dockDragSource==self) finishDockDrag();
+}
+%end
+
 %hook SBIconController
+
+- (void)moveIconToWindow:(id)item {
+    OSViewController *vc=[OSViewController sharedInstance];
+    if (!vc.launchpadActive && !dockDragImage) beginDockDrag(dockIconForItem(vc.dock,item));
+    %orig;
+}
+- (void)noteGrabbedIconLocationChangedWithTouch:(UITouch *)touch {
+    %orig;
+    if (!dockDragImage) return;
+    if ([[OSViewController sharedInstance] launchpadIsActive]) { finishDockDrag(); return; }
+    if ([touch respondsToSelector:@selector(locationInView:)])
+        dockDragImage.center=[touch locationInView:dockDragImage.superview];
+    else if (dockDragSource.superview)
+        dockDragImage.center=[dockDragSource.superview convertPoint:dockDragSource.center toView:dockDragImage.superview];
+}
+- (void)moveIconFromWindow:(id)item toIconList:(id)list {
+    %orig;
+    finishDockDrag();
+}
+- (void)setGrabbedIcon:(id)item {
+    %orig;
+    if (!item) finishDockDrag();
+}
+- (void)setIsEditing:(BOOL)editing {
+    %orig;
+    if (!editing) finishDockDrag();
+}
+
 
 
 -(void)iconWasTapped:(SBApplicationIcon*)arg1{

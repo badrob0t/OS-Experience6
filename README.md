@@ -1,6 +1,6 @@
 # OS Experience6
 
-Windowed multitasking for iPad on iOS 6.1.x. Apps launch in windows by default. You can turn this off in OS Experience6 settings.
+Windowed multitasking for iPad on iOS 6.1.x. Apps launch in windows by default. Choose adaptive layout in OS Experience6 settings to keep supported apps at 50% scale.
 
 [Install via Cydia](https://badrob0t.github.io/cydia/) · [Русский](README.ru.md)
 
@@ -20,7 +20,7 @@ Windowed multitasking for iPad on iOS 6.1.x. Apps launch in windows by default. 
 | Swipe up with four fingers | Open Mission Control. If the title bar is visible, the first swipe hides it |
 | Swipe up on a thumbnail with one finger in Mission Control | Quit the app or remove the desktop. Windows move to another desktop. The last desktop stays open |
 | Flick a window up in Mission Control | Quit the app. Save your changes first |
-| Swipe down with four fingers in Mission Control | Return to the selected desktop or app |
+| Tap the desktop or a thumbnail in Mission Control | Open the selected desktop or app |
 | Pinch five fingers together or spread them apart | Open or close Launchpad |
 | On the desktop, swipe up from the bottom edge with one finger | Show the Dock for three seconds |
 | Tap × | Quit the app. Save your changes first |
