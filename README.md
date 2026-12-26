@@ -4,12 +4,13 @@ Windowed multitasking for iPad on iOS 6.1.x. Windows open in portrait by default
 
 [Install via Cydia](https://badrob0t.github.io/cydia/) · [Русский](README.ru.md)
 
-[OSESide Test11](https://github.com/badrob0t/OS-Experience6/releases/tag/oseside-test11) · Optional Notification Center panel. Swipe left from the right edge with two fingers to open it. Swipe right to close.
+[OSESide 0.1.0](https://github.com/badrob0t/OS-Experience6/releases/tag/oseside-0.1.0) · Adjust brightness and volume, control music and lock rotation in Notification Center.
 
 ## Gestures
 
 | Gesture | Action |
 | --- | --- |
+| Swipe left from the right edge with two fingers. Swipe right to close | Open Notification Center with OSESide |
 | In a full-screen app, swipe down with four fingers and tap the arrows at the top right | Open the app in a window |
 | Drag the title bar | Move the window |
 | In landscape, drag the window to the left or right edge | Snap the window to half the screen |

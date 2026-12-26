@@ -4,7 +4,7 @@ m=sys.argv[1]
 stage=Path(sys.argv[2])
 side=m=='OSESide'
 name='OS Experience6 · '+('Панель' if side else 'Баннеры')
-desc='Боковой жест для Центра уведомлений.' if side else 'Компактные баннеры уведомлений в углу экрана.'
+desc='Теперь в Центре уведомлений можно менять яркость и громкость, управлять музыкой и блокировать поворот экрана.' if side else 'Компактные баннеры уведомлений в углу экрана.'
 prefix='io.github.badrob0t.'+m.lower()
 def write(path,value):
     f=stage/path
@@ -31,7 +31,7 @@ write(bundle+m+'.plist',dict(title=name,items=items))
 (stage/'DEBIAN').mkdir()
 (stage/'DEBIAN/control').write_text(f'''Package: {prefix}
 Name: {name}
-Version: 0.1.0~test{14 if side else 3}
+Version: {'0.1.0' if side else '0.1.0~test3'}
 Architecture: iphoneos-arm
 Maintainer: badrob0t
 Depends: mobilesubstrate, preferenceloader, firmware (>= 6.1), firmware (<< 6.2), io.github.badrob0t.osexperience6 (>= 1.0.7-3~perf2)

@@ -3,9 +3,9 @@ Conflicts: com.eswick.osexperience
 Replaces: com.eswick.osexperience
 Name: OS Experience6
 Depends: mobilesubstrate, preferenceloader, firmware (>= 6.1), firmware (<< 6.2)
-Version: 1.0.7-5~test1
+Version: 1.0.7-5
 Architecture: iphoneos-arm
-Description: Windowed multitasking for iPad on iOS 6.1.x.
+Description: Теперь для каждого приложения можно выбрать, где оно откроется — в окне или на весь экран.
 Maintainer: badrob0t
 Author: Evan Swick
 Section: Tweaks
