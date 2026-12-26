@@ -37,6 +37,7 @@
 @property (nonatomic, retain) UIView *shadowOverlayView;
  
 @property (nonatomic, assign) BOOL upwardPan;
+@property (nonatomic, assign) BOOL swipeClosing;
 - (void)closeboxTapped;
 - (id)initWithPane:(OSPane*)pane;
 - (void)updateImage;

@@ -30,7 +30,10 @@
 	CGRect frame = CGRectZero;
 
 	for(UIView *view in self.subviews){
-		frame = CGRectUnion(frame, view.frame);
+		// A dragged card still occupies its original slot in the row.
+        CGRect slot = view.frame;
+        slot.origin.y = 0;
+        frame = CGRectUnion(frame, slot);
 	}
 
 	CGPoint center = [[OSThumbnailView sharedInstance] center];

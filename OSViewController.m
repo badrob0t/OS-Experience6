@@ -187,6 +187,7 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 
         [[OSThumbnailView sharedInstance] setHidden:false];
 
+        [[OSSlider sharedInstance] setBounces:NO];
         [[[OSSlider sharedInstance] panGestureRecognizer] setMinimumNumberOfTouches:1];
 
         if(animated){
@@ -254,6 +255,7 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
         }
     }else{
         [self.view insertSubview:[OSThumbnailView sharedInstance] belowSubview:self.slider];
+        [[OSSlider sharedInstance] setBounces:YES];
         [[[OSSlider sharedInstance] panGestureRecognizer] setMinimumNumberOfTouches:4];
 
         if(animated){

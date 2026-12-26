@@ -175,6 +175,13 @@
 	if(!thumbnail)
 		return;
 
+    if (thumbnail.swipeClosing) {
+        [thumbnail removeFromSuperview];
+        [self forceLayoutSubviews];
+        [self alignSubviews];
+        [self.wrapperView forceLayoutSubviews];
+        return;
+    }
 	if(animated){
 
 		self.wrapperView.shouldLayoutSubviews = false;
@@ -256,10 +263,29 @@
         BOOL close = gesture.state == UIGestureRecognizerStateEnded &&
             [[OSViewController sharedInstance] missionControlIsActive] &&
             OSECloseSwipe(delta.x,delta.y,velocity.y,0,0);
-        [UIView animateWithDuration:0.16 animations:^{
-            card.transform = CGAffineTransformIdentity;
+        if ([card.pane isKindOfClass:[OSDesktopPane class]] &&
+            [[OSPaneModel sharedInstance] desktopPaneCount] <= 1) close = NO;
+        if (!close) {
+            [UIView animateWithDuration:0.16 animations:^{
+                card.transform = CGAffineTransformIdentity;
+            }];
+            return;
+        }
+        card.swipeClosing = YES;
+        card.userInteractionEnabled = NO;
+        CGFloat endY = MIN(card.transform.ty, -CGRectGetHeight(self.bounds) - 32);
+        [UIView animateWithDuration:0.16 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+            card.transform = CGAffineTransformMakeTranslation(0,endY);
+        } completion:^(BOOL finished){
+            if (card.superview != self.wrapperView) return;
+            if (finished) [card closeboxTapped];
+            // A second simultaneous swipe may have removed the other desktop.
+            if (card.superview && (!finished || [card.pane isKindOfClass:[OSDesktopPane class]])) {
+                card.swipeClosing = NO;
+                card.userInteractionEnabled = YES;
+                card.transform = CGAffineTransformIdentity;
+            }
         }];
-        if (close) [card closeboxTapped];
         return;
     }
 
@@ -441,7 +467,7 @@
 					continue;
 				}
 
-				if(intersection.size.width > rectInWrapper.size.width / 2 && intersection.size.height > rectInWrapper.size.height / 2){
+				if (CGRectContainsPoint(thumbnail.frame, [window.superview convertPoint:window.center toView:self.wrapperView])) {
 					pressed = true;
 				}
 			}

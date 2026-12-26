@@ -118,14 +118,10 @@
 		self.originBeforeGesture = self.frame.origin;
 
 	}else if(gesture.state == UIGestureRecognizerStateChanged){
-		[self updateTransform:[gesture locationInView:[self superview]]];
-
-		CGRect frame = self.frame;
-
-		CGPoint difference = CGPointSub([gesture locationInView:[self superview]], [self convertPoint:self.grabPoint toView:[self superview]]);
-		frame.origin = CGPointAdd(difference, self.frame.origin);
-
-		[self setFrame:frame];
+        CGPoint delta = [gesture translationInView:controller.slider];
+        CGRect frame = self.frame;
+        frame.origin = CGPointAdd(self.originBeforeGesture,delta);
+        self.frame = frame;
 
 		[[OSThumbnailView sharedInstance] updatePressedThumbnails];
 	
@@ -134,12 +130,22 @@
         CGPoint delta = [gesture translationInView:controller.slider];
         CGPoint velocity = [gesture velocityInView:controller.slider];
         if (OSECloseSwipe(delta.x,delta.y,velocity.y,1,[self selectedThumbnailView] != nil)) {
-            self.transform = CGAffineTransformMakeScale(self.maxScale / 100, self.maxScale / 100);
-            CGRect frame = self.frame;
-            frame.origin = self.originBeforeGesture;
-            self.frame = frame;
+            UIView *host = controller.slider;
+            CGFloat top = CGRectGetMinY(host.bounds) - MAX(0,CGRectGetMinY(host.frame));
+            CGPoint end = self.center;
+            end.y -= MAX(0,CGRectGetMaxY(self.frame) - top + 32);
+            [UIView animateWithDuration:0.19 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+                self.center = end;
+            } completion:^(BOOL finished) {
+                if (self.superview != host) return;
+                if (finished) [self stopButtonPressed];
+                else if (controller.missionControlActive) {
+                    CGRect frame = self.frame;
+                    frame.origin = self.originBeforeGesture;
+                    self.frame = frame;
+                }
+            }];
             [[OSThumbnailView sharedInstance] updatePressedThumbnails];
-            [self stopButtonPressed];
             return;
         }
 		if([self selectedThumbnailView] == nil){
@@ -226,28 +232,12 @@
 			continue;
 		}
 
-		if(intersection.size.width > rectInWrapper.size.width / 2 && intersection.size.height > rectInWrapper.size.height / 2){
+		if (CGRectContainsPoint(thumbnail.frame, [self.superview convertPoint:self.center toView:[[OSThumbnailView sharedInstance] wrapperView]])) {
 			return thumbnail;
 		}
 	}
 
 	return nil;
-}
-
-- (void)updateTransform:(CGPoint)fingerPosition{
-		const float max = MAX(1.0f, self.grabPointInSuperview.y);
-		const float percentage = fingerPosition.y / max;
-
-		float transform = (((percentage * 100) * (self.maxScale - missionControlMinDragScale)) / 100) + missionControlMinDragScale;
-		
-		if(transform < missionControlMinDragScale){
-			transform = missionControlMinDragScale;
-		}else if(transform > self.maxScale){
-			transform = self.maxScale;
-		}
-
-		transform = transform / 100;
-		self.transform = CGAffineTransformScale(CGAffineTransformIdentity, transform, transform);
 }
 
 - (void)dealloc{
