@@ -468,7 +468,7 @@ static unsigned maskRotatingDock(NSTimeInterval duration) {
             return;
         }
     }
-    if (desktop && OSEValue(@"WINDOWED_LAUNCH",1,0,1)) {
+    if (desktop && OSELaunchWindowed([NSDictionary dictionaryWithContentsOfFile:OSEPath], [self bundleIdentifier])) {
         if (controller.missionControlActive) [controller setMissionControlActive:NO animated:NO];
         OSAppWindow *window = [[OSAppWindow alloc] initWithApplication:self];
         if (window.appView) {

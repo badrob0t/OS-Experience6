@@ -75,8 +75,17 @@ extern CFStringRef SBSCopyLocalizedApplicationNameForDisplayIdentifier(CFStringR
     NSString *key=[[self specifier] propertyForKey:@"oseBundle"];
     if (!key.length) return @[];
     PSSpecifier *group=[PSSpecifier emptyGroupSpecifier];
-    [group setProperty:@"По умолчанию окно открывается вертикально. Полноэкранное приложение следует за поворотом iPad. Некоторые приложения поддерживают только одну ориентацию." forKey:@"footerText"];
+    [group setProperty:@"Режим открытия применяется при следующем запуске. Уже открытое приложение останется в текущем режиме." forKey:@"footerText"];
     NSMutableArray *rows=[NSMutableArray arrayWithObject:group];
+    PSSpecifier *launch=[PSSpecifier preferenceSpecifierNamed:@"Открывать" target:self set:@selector(setOption:forSpecifier:) get:@selector(option:) detail:NSClassFromString(@"PSListItemsController") cell:2 edit:Nil];
+    [launch setProperty:OSELaunchKey(key) forKey:@"oseOption"];
+    [launch setValues:@[@0,@1,@2] titles:@[@"По общей настройке",@"В окне",@"На весь экран"]];
+    [rows addObject:launch];
+    // Only SpringBoard handles launch mode. Cydia has no in-app hooks.
+    if ([key isEqual:@"com.saurik.Cydia"]) {
+        [self setValue:rows forKey:@"_specifiers"];
+        return rows;
+    }
     for (int i=0;i<2;i++) {
         PSSpecifier *row=[PSSpecifier preferenceSpecifierNamed:i?@"Ориентация окна":@"Режим отображения" target:self set:@selector(setOption:forSpecifier:) get:@selector(option:) detail:NSClassFromString(@"PSListItemsController") cell:2 edit:Nil];
         [row setProperty:i?OSEOrientationKey(key):OSEModeKey(key) forKey:@"oseOption"];
@@ -97,7 +106,8 @@ extern CFStringRef SBSCopyLocalizedApplicationNameForDisplayIdentifier(CFStringR
 }
 - (void)setOption:(NSNumber *)value forSpecifier:(PSSpecifier *)s {
     NSString *key=[s propertyForKey:@"oseOption"];
-    if (key && [@[@0,@1,@2] containsObject:value] && [self save:value key:key])
+    if (!key || ![@[@0,@1,@2] containsObject:value] || ![self save:value key:key]) return;
+    if (![key hasPrefix:@"LaunchMode."])
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),CFSTR(OSEModeChanged),NULL,NULL,YES);
 }
 @end
@@ -115,7 +125,7 @@ extern CFStringRef SBSCopyLocalizedApplicationNameForDisplayIdentifier(CFStringR
     NSArray *ids=[(NSArray *)SBSCopyApplicationDisplayIdentifiers(NO,NO) autorelease];
     NSMutableDictionary *names=[NSMutableDictionary dictionary];
     for (NSString *key in ids) {
-        if (![key isKindOfClass:[NSString class]] || !key.length || [key isEqual:@"com.apple.springboard"] || [key isEqual:@"com.saurik.Cydia"]) continue;
+        if (![key isKindOfClass:[NSString class]] || !key.length || [key isEqual:@"com.apple.springboard"]) continue;
         NSString *name=[(NSString *)SBSCopyLocalizedApplicationNameForDisplayIdentifier((CFStringRef)key) autorelease];
         if (name.length) [names setObject:name forKey:key];
     }

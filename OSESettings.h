@@ -30,3 +30,14 @@ static inline NSString *OSEHideBarKey(NSString *identifier) {
 static inline BOOL OSEHideBar(NSString *identifier) {
     return OSEValue(OSEHideBarKey(identifier),[identifier isEqual:@"com.apple.Preferences"],0,1)!=0;
 }
+
+// A missing or zero override follows the global launch setting.
+static inline NSString *OSELaunchKey(NSString *identifier) {
+    return [@"LaunchMode." stringByAppendingString:identifier ?: @""];
+}
+static inline BOOL OSELaunchWindowed(NSDictionary *settings, NSString *identifier) {
+    id choice=[settings objectForKey:OSELaunchKey(identifier)];
+    if ([choice isEqual:@1]) return YES;
+    if ([choice isEqual:@2]) return NO;
+    return ![[settings objectForKey:@"WINDOWED_LAUNCH"] isEqual:@0];
+}
