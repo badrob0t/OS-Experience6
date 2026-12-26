@@ -128,10 +128,10 @@ static UIImage *switcherArt(NSString *name) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w=self.bounds.size.width, half=floor(w/2);
-    rotation.frame=CGRectMake(round(w*.145)-37,3,74,76);
-    previous.frame=CGRectMake(round(w*.405)-31,10,62,62);
-    play.frame=CGRectMake(round(w*.625)-31,10,62,62);
-    next.frame=CGRectMake(round(w*.845)-31,10,62,62);
+    rotation.frame=CGRectMake(w-round(w*.145)-37,3,74,76);
+    previous.frame=CGRectMake(w-round(w*.845)-31,10,62,62);
+    play.frame=CGRectMake(w-round(w*.625)-31,10,62,62);
+    next.frame=CGRectMake(w-round(w*.405)-31,10,62,62);
     sun.center=CGPointMake(26,104);
     speaker.center=CGPointMake(half+22,104);
     brightness.frame=CGRectMake(47,82,half-62,44);
@@ -142,7 +142,7 @@ static UIImage *switcherArt(NSString *name) {
     [[UIColor colorWithWhite:0 alpha:.12] setFill]; UIRectFillUsingBlendMode(self.bounds,kCGBlendModeNormal);
     for(int i=0;i<2;i++){
         [[UIColor colorWithWhite:i alpha:i?.22:.65] setFill];
-        UIRectFillUsingBlendMode(CGRectMake(round(w*.274)+i,13,1,56),kCGBlendModeNormal);
+        UIRectFillUsingBlendMode(CGRectMake(w-round(w*.274)-2+i,13,1,56),kCGBlendModeNormal);
         UIRectFillUsingBlendMode(CGRectMake(0,h-2+i,w,1),kCGBlendModeNormal);
     }
 }
