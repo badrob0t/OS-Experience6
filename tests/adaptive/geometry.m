@@ -14,10 +14,10 @@ int main(void) { @autoreleasepool {
     OSESendSize(token,channel,OSEViewportSize(1,1,384,512));
     [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
     if (!called) { puts("no acknowledgement");return 2; }
-    for (int i=1;i<=4;i++) {
+    for (int inset=0;inset<=20;inset+=20) for (int i=1;i<=4;i++) {
         CGSize size=i>2?CGSizeMake(1024,768):CGSizeMake(768,1024);
         UIWindow *window=[[UIWindow alloc] initWithFrame:CGRectMake(0,0,768,1024)];
-        UIView *root=[[UIView alloc] initWithFrame:CGRectMake(0,20,size.width,size.height-20)];
+        UIView *root=[[UIView alloc] initWithFrame:CGRectMake(0,inset,size.width,size.height-inset)];
         root.transform=CGAffineTransformMakeRotation(i==1?0:i==2?M_PI:i==3?M_PI_2:-M_PI_2);
         [window addSubview:root];
         UIView *bar=[[UIView alloc] initWithFrame:CGRectMake(0,0,size.width,44)];
@@ -39,11 +39,11 @@ int main(void) { @autoreleasepool {
             if (!applySize(root,size,target,i)) return 10;
             CGPoint pt=[root convertPoint:CGPointZero toView:window];
             if (fabs(pt.x-start.x)>.1 || fabs(pt.y-start.y)>.1) return 11;
-            if (bar.bounds.size.width!=2*target.width || root.bounds.size.height!=2*(target.height-20)) return 12;
+            if (bar.bounds.size.width!=2*target.width || root.bounds.size.height!=2*(target.height-inset)) return 12;
         }
         restoreRoot();
-        if (bar.bounds.size.width!=size.width || root.bounds.size.height!=size.height-20) return 5;
+        if (bar.bounds.size.width!=size.width || root.bounds.size.height!=size.height-inset) return 5;
         [bar release];[root release];[window release];
     }
-    puts("PASS: 512x708 snap, 244 live sizes, four orientations, fixed 50% toolbar, touch conversion, restored layout, notification");
+    puts("PASS: 512x708 snap, 488 live sizes, with/without status inset, four orientations, fixed 50% toolbar, touch conversion, restored layout, notification");
 }}

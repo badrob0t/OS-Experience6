@@ -2,6 +2,8 @@
 #import "../OSESettings.h"
 // Runtime uses the iOS 6 Preferences framework. Do not assume its ivar layout.
 @interface PSListController : UIViewController
+- (id)specifier;
+- (void)setSpecifier:(id)sender;
 - (NSArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
 @end
 @interface OSExperienceListController : PSListController <UIAlertViewDelegate>
@@ -64,6 +66,34 @@ extern CFStringRef SBSCopyLocalizedApplicationNameForDisplayIdentifier(CFStringR
 - (void)setValues:(NSArray *)values titles:(NSArray *)titles;
 @end
 
+@interface OSEWindowOptions : OSExperienceListController
+@end
+@implementation OSEWindowOptions
+- (id)specifiers {
+    NSArray *cached=[self valueForKey:@"_specifiers"];
+    if (cached) return cached;
+    NSString *key=[[self specifier] propertyForKey:@"oseBundle"];
+    if (!key.length) return @[];
+    PSSpecifier *group=[PSSpecifier emptyGroupSpecifier];
+    [group setProperty:@"По умолчанию окно открывается вертикально. Полноэкранное приложение следует за поворотом iPad. Некоторые приложения поддерживают только одну ориентацию." forKey:@"footerText"];
+    NSMutableArray *rows=[NSMutableArray arrayWithObject:group];
+    for (int i=0;i<2;i++) {
+        PSSpecifier *row=[PSSpecifier preferenceSpecifierNamed:i?@"Ориентация окна":@"Режим отображения" target:self set:@selector(setOption:forSpecifier:) get:@selector(option:) detail:NSClassFromString(@"PSListItemsController") cell:2 edit:Nil];
+        [row setProperty:i?OSEOrientationKey(key):OSEModeKey(key) forKey:@"oseOption"];
+        [row setValues:@[@0,@1,@2] titles:i?@[@"Портретная",@"Альбомная",@"Как в приложении"]:@[@"Масштаб",@"Адаптивный",@"Авто"]];
+        [rows addObject:row];
+    }
+    [self setValue:rows forKey:@"_specifiers"];
+    return rows;
+}
+- (id)option:(PSSpecifier *)s {return @((int)OSEValue([s propertyForKey:@"oseOption"],0,0,2));}
+- (void)setOption:(NSNumber *)value forSpecifier:(PSSpecifier *)s {
+    NSString *key=[s propertyForKey:@"oseOption"];
+    if (key && [@[@0,@1,@2] containsObject:value] && [self save:value key:key])
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),CFSTR(OSEModeChanged),NULL,NULL,YES);
+}
+@end
+
 @interface OSEAppModesController : OSExperienceListController
 @end
 @implementation OSEAppModesController
@@ -82,18 +112,12 @@ extern CFStringRef SBSCopyLocalizedApplicationNameForDisplayIdentifier(CFStringR
         if (name.length) [names setObject:name forKey:key];
     }
     for (NSString *key in [names keysSortedByValueUsingSelector:@selector(localizedCaseInsensitiveCompare:)]) {
-        PSSpecifier *row=[PSSpecifier preferenceSpecifierNamed:[names objectForKey:key] target:self set:@selector(setMode:forSpecifier:) get:@selector(mode:) detail:NSClassFromString(@"PSListItemsController") cell:2 edit:Nil];
+        PSSpecifier *row=[PSSpecifier preferenceSpecifierNamed:[names objectForKey:key] target:self set:NULL get:NULL detail:[OSEWindowOptions class] cell:1 edit:Nil];
         [row setProperty:key forKey:@"oseBundle"];
-        [row setValues:@[@0,@1,@2] titles:@[@"Масштаб",@"Адаптивный",@"Авто"]];
+        [row setProperty:@YES forKey:@"isController"];
         [rows addObject:row];
     }
     [self setValue:rows forKey:@"_specifiers"];
     return rows;
-}
-- (id)mode:(PSSpecifier *)s {return @(OSEAppMode([s propertyForKey:@"oseBundle"]));}
-- (void)setMode:(NSNumber *)value forSpecifier:(PSSpecifier *)s {
-    NSString *key=[s propertyForKey:@"oseBundle"];
-    if (key && [@[@0,@1,@2] containsObject:value] && [self save:value key:OSEModeKey(key)])
-        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),CFSTR(OSEModeChanged),NULL,NULL,YES);
 }
 @end

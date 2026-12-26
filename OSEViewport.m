@@ -5,6 +5,8 @@
 // The host surface remains screen-sized. Preserve the root view's top-left
 // corner in its own coordinate system, including status bar insets.
 static int requestToken=-1, replyToken=-1;
+static int windowToken=-1;
+static BOOL windowed, priorHidden;
 static int cachedMode=-1;
 static UIView *resized;
 static CGRect original;
@@ -99,6 +101,24 @@ static void syncViewport(void) {
     } @finally { [UIView setAnimationsEnabled:animations]; }
     OSESendSize(replyToken,OSEChannel(key,YES),value?(value|((uint64_t)reason<<48)):0);
 }
+// Runs only in the app. SpringBoard keeps its own status bar.
+static void syncWindow(void) {
+    uint64_t active=0;
+    UIApplication *app=[UIApplication sharedApplication];
+    if (app && windowToken>=0 && notify_get_state(windowToken,&active)==NOTIFY_STATUS_OK) {
+        if (active && !windowed) priorHidden=app.statusBarHidden;
+        if (active || windowed) {
+            windowed=active!=0;
+            BOOL hidden=windowed || priorHidden;
+            if (app.statusBarHidden!=hidden) {
+                restoreRoot();
+                [app setStatusBarHidden:hidden withAnimation:UIStatusBarAnimationNone];
+                [app.keyWindow layoutIfNeeded];
+            }
+        }
+    }
+    syncViewport();
+}
 void OSEStartViewport(void) {
     NSString *key=[NSBundle mainBundle].bundleIdentifier;
     if (!key.length || requestToken>=0 || ![[NSBundle mainBundle].bundlePath hasSuffix:@".app"]) return;
@@ -106,16 +126,19 @@ void OSEStartViewport(void) {
     if (notify_register_dispatch(OSEChannel(key,NO).UTF8String,&requestToken,dispatch_get_main_queue(),^(int token){
         syncViewport();
     })!=NOTIFY_STATUS_OK) { notify_cancel(replyToken);replyToken=-1;return; }
+    if (notify_register_dispatch(OSEWindowChannel(key).UTF8String,&windowToken,dispatch_get_main_queue(),^(int token){
+        syncWindow();
+    })!=NOTIFY_STATUS_OK) windowToken=-1;
     int modeToken;
     notify_register_dispatch(OSEModeChanged,&modeToken,dispatch_get_main_queue(),^(int token){
         cachedMode=-1;
         syncViewport();
     });
     NSNotificationCenter *nc=[NSNotificationCenter defaultCenter];
-    for (NSString *name in @[UIApplicationDidBecomeActiveNotification,UIApplicationDidChangeStatusBarOrientationNotification,UIApplicationWillChangeStatusBarOrientationNotification]) {
+    for (NSString *name in @[UIApplicationDidFinishLaunchingNotification,UIApplicationDidBecomeActiveNotification,UIApplicationDidChangeStatusBarFrameNotification,UIApplicationDidChangeStatusBarOrientationNotification,UIApplicationWillChangeStatusBarOrientationNotification]) {
         [nc addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *n){
             if ([n.name isEqual:UIApplicationWillChangeStatusBarOrientationNotification]) restoreRoot();
-            else dispatch_async(dispatch_get_main_queue(),^{cachedMode=-1;syncViewport();});
+            else dispatch_async(dispatch_get_main_queue(),^{cachedMode=-1;syncWindow();});
         }];
     }
 }

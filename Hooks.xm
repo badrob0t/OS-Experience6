@@ -407,7 +407,7 @@ static unsigned maskRotatingDock(NSTimeInterval duration) {
 %new
 -(void)rotateToInterfaceOrientation:(int)orientation{
 
-	uint8_t orientationEvent[sizeof(GSEventRecord) + sizeof(GSDeviceOrientationInfo)];
+	uint8_t orientationEvent[sizeof(GSEventRecord) + sizeof(GSDeviceOrientationInfo)] = {0};
 
 	struct GSOrientationEvent {
         GSEventRecord record;

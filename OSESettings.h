@@ -15,3 +15,11 @@ static inline NSString *OSEModeKey(NSString *identifier) {
 static inline int OSEAppMode(NSString *identifier) {
     return (int)OSEValue(OSEModeKey(identifier),0,0,2);
 }
+
+// 0 portrait, 1 landscape, 2 keep the app's orientation.
+static inline NSString *OSEOrientationKey(NSString *identifier) {
+    return [@"WindowOrientation." stringByAppendingString:identifier ?: @""];
+}
+static inline int OSEAppOrientation(NSString *identifier) {
+    return (int)OSEValue(OSEOrientationKey(identifier),0,0,2);
+}

@@ -10,6 +10,9 @@ static inline uint64_t OSEViewportSize(int mode, int orientation, float w, float
 }
 #ifdef __OBJC__
 #import <notify.h>
+static inline NSString *OSEWindowChannel(NSString *identifier) {
+    return [@"io.github.badrob0t.ose.windowed." stringByAppendingString:identifier];
+}
 static inline NSString *OSEChannel(NSString *identifier,BOOL ack) {
     return [NSString stringWithFormat:@"io.github.badrob0t.ose.%@.%@",ack?@"applied":@"size",identifier];
 }

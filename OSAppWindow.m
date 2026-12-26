@@ -19,9 +19,57 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
 @synthesize appView = _appView;
 
 
+- (void)applyWindowOrientation {
+    unsigned token=++_rotationRequest;
+    _awaitingOrientation=NO;
+    if (_leavingWindow || _orientationChoice==2 || !self.window) {
+        [self setNeedsLayout];
+        return;
+    }
+    int target=_orientationChoice==0?UIInterfaceOrientationPortrait:UIInterfaceOrientationLandscapeLeft;
+    int current=self.application.statusBarOrientation;
+    if (current==target || (_orientationChoice==1 && UIInterfaceOrientationIsLandscape(current))) {
+        [self setNeedsLayout];
+        return;
+    }
+    // Restore the unscaled view before UIKit changes its orientation.
+    // A fixed-orientation app may ignore the request. Never retry indefinitely.
+    _awaitingOrientation=YES;
+    if (_requestedSize) {
+        _requestedSize=0;
+        _nativeSize=NO;
+        OSESendSize(_sizeToken,OSEChannel(self.application.bundleIdentifier,NO),0);
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        if (token!=_rotationRequest || !self.window || _leavingWindow) return;
+        [self.application rotateToInterfaceOrientation:target];
+    });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,580*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        if (token!=_rotationRequest || !self.window || _leavingWindow) return;
+        _awaitingOrientation=NO;
+        [self setNeedsLayout];
+    });
+}
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (!self.window) { ++_rotationRequest; _awaitingOrientation=NO; return; }
+    if (!self.application || _leavingWindow || ![self.superview isKindOfClass:[OSDesktopPane class]]) return;
+    [self applyWindowOrientation];
+    // A cold launch can report its final orientation only after activation.
+    unsigned token=_rotationRequest;
+    if (_orientationChoice!=2) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,750*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        if (token==_rotationRequest && self.window && !_leavingWindow) [self applyWindowOrientation];
+    });
+}
+
 - (void)readWindowMode {
     if (_leavingWindow) return;
     NSString *key=self.application.bundleIdentifier;
+    int choice=OSEAppOrientation(key);
+    if (choice!=_orientationChoice) {
+        _orientationChoice=choice;
+        [self applyWindowOrientation];
+    }
     int mode=OSEAppMode(key);
     if (mode==_windowMode) return;
     if (mode && _sizeToken<0) {
@@ -51,9 +99,8 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
     NSLog(@"OSEViewport %@ code=%u",_nativeSize?@"layout applied":@"scale fallback",reason);
     [self setNeedsLayout];
 }
-- (BOOL)usesAdaptiveLayout { return _windowMode!=0; }
 - (void)sendViewportSize {
-    if (_leavingWindow || !_windowMode || self.appView.superview!=self) return;
+    if (_leavingWindow || _awaitingOrientation || !_windowMode || self.appView.superview!=self) return;
     uint64_t target=OSEViewportSize(_windowMode,self.application.statusBarOrientation,
         self.bounds.size.width,self.bounds.size.height-self.windowBar.bounds.size.height);
     if (_requestedSize==target) return;
@@ -74,6 +121,11 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
     [self stopLiveResize];
     if (_leavingWindow) return;
     _leavingWindow=YES;
+    if (_windowToken>=0 && self.application) {
+        OSESendSize(_windowToken,OSEWindowChannel(self.application.bundleIdentifier),0);
+        notify_cancel(_windowToken);
+        _windowToken=-1;
+    }
     CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDarwinNotifyCenter(),self);
     if (_requestedSize) OSESendSize(_sizeToken,OSEChannel(self.application.bundleIdentifier,NO),0);
     if (_sizeToken>=0) notify_cancel(_sizeToken);
@@ -84,7 +136,8 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
 - (id)initWithApplication:(SBApplication*)application{
 	CGRect windowFrame = CGRectApplyAffineTransform([[UIScreen mainScreen] bounds], CGAffineTransformMakeScale(0.5, 0.5));
 
-	if(UIInterfaceOrientationIsLandscape([application statusBarOrientation])){
+    int orientationChoice=OSEAppOrientation(application.bundleIdentifier);
+    if (orientationChoice==1 || (orientationChoice==2 && UIInterfaceOrientationIsLandscape([application statusBarOrientation]))) {
 		float width = windowFrame.size.width;
 		windowFrame.size.width = windowFrame.size.height;
 		windowFrame.size.height = width;
@@ -93,7 +146,8 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
 	if (!(self = [super initWithFrame:windowFrame title:application.displayName]))
 		return nil;
 
-    _sizeToken=_ackToken=-1;
+    _orientationChoice=orientationChoice;
+    _windowToken=_sizeToken=_ackToken=-1;
 	self.backgroundColor = [UIColor blackColor];
 
 	windowFrame.size.height += self.windowBar.bounds.size.height;
@@ -121,6 +175,10 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
 	[rotateRecognizer release];
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),self,viewportNotice,
         CFSTR(OSEModeChanged),NULL,CFNotificationSuspensionBehaviorDeliverImmediately);
+    NSString *channel=OSEWindowChannel(application.bundleIdentifier);
+    if (notify_register_check(channel.UTF8String,&_windowToken)==NOTIFY_STATUS_OK)
+        OSESendSize(_windowToken,channel,1);
+    else _windowToken=-1;
     [self readWindowMode];
 
 
@@ -129,7 +187,7 @@ static void viewportNotice(CFNotificationCenterRef c,void *observer,CFStringRef 
 
 - (void)applicationDidRotate{
 
-    if (_windowMode) { [self setNeedsLayout]; return; }
+    if (_windowMode || _leavingWindow) { [self setNeedsLayout]; return; }
 	[self layoutSubviews];
 
 	[UIView animateWithDuration:0.25 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
