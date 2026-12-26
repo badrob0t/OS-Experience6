@@ -166,6 +166,7 @@ static BOOL arrange(UIView *view){
                 if(!CGRectEqualToRect(tf,table.frame))table.frame=tf;
             }
         }
+        arrangeControlLinen(view,panel);
         shiftDesktop(r.desktop);
     } @finally { layingOut=NO; }
     return YES;

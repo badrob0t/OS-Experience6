@@ -139,7 +139,7 @@ static UIImage *switcherArt(NSString *name) {
 }
 - (void)drawRect:(CGRect)rect {
     CGFloat w=self.bounds.size.width, h=self.bounds.size.height;
-    [[UIColor colorWithWhite:0 alpha:.12] setFill]; UIRectFillUsingBlendMode(self.bounds,kCGBlendModeNormal);
+
     for(int i=0;i<2;i++){
         [[UIColor colorWithWhite:i alpha:i?.22:.65] setFill];
         UIRectFillUsingBlendMode(CGRectMake(w-round(w*.274)-2+i,13,1,56),kCGBlendModeNormal);
@@ -154,7 +154,53 @@ static UIImage *switcherArt(NSString *name) {
 
 static OSESwitcherControls *controls;
 static BOOL hideControls;
+// The top of the system linen bitmap includes a baked-in highlight.
+// Use a single strip from its even middle for the clock pocket and controls.
+@interface OSEControlLinen : UIView
+@end
+@implementation OSEControlLinen
+- (void)drawRect:(CGRect)rect {
+    [[UIColor colorWithRed:.21 green:.22 blue:.25 alpha:1] setFill];
+    UIRectFill(self.bounds);
+    UIImage *linen=switcherArt(@"BulletinListLinen");
+    [linen drawInRect:CGRectMake(0,-600,480,1024)];
+    [[UIColor colorWithWhite:0 alpha:.12] setFill];
+    UIRectFillUsingBlendMode(self.bounds,kCGBlendModeNormal);
+}
+@end
+static OSEControlLinen *linenStrip;
+static UIView *drawerBar;
+static BOOL barWasHidden;
+static void arrangeControlLinen(UIView *view,UIView *panel) {
+    if (!drawerBar) {
+        Ivar ivar=class_getInstanceVariable([view class],"_statusBar");
+        if (ivar && ivar_getTypeEncoding(ivar)[0]=='@') {
+            UIView *bar=object_getIvar(view,ivar);
+            if ([bar isKindOfClass:[UIView class]] && [bar isDescendantOfView:view]) {
+                drawerBar=[bar retain];
+                barWasHidden=bar.hidden;
+            }
+        }
+    }
+    if (drawerBar && !drawerBar.hidden) drawerBar.hidden=YES;
+    CGRect frame=CGRectMake(0,0,panel.bounds.size.width,controls?CGRectGetMaxY(controls.frame):20);
+    if (!linenStrip) {
+        linenStrip=[[OSEControlLinen alloc] initWithFrame:frame];
+        linenStrip.opaque=YES;
+        linenStrip.userInteractionEnabled=NO;
+        linenStrip.contentMode=UIViewContentModeRedraw;
+        NSLog(@"OSESide linen height %.0f local bar %d",frame.size.height,!!drawerBar);
+    }
+    if (!CGRectEqualToRect(linenStrip.frame,frame)) linenStrip.frame=frame;
+    if (linenStrip.superview!=panel) {
+        if (controls.superview==panel) [panel insertSubview:linenStrip belowSubview:controls];
+        else [panel addSubview:linenStrip];
+    }
+}
 static void detachControls(void) {
+    if (drawerBar) drawerBar.hidden=barWasHidden;
+    [drawerBar release];drawerBar=nil;
+    [linenStrip removeFromSuperview];[linenStrip release];linenStrip=nil;
     [controls removeFromSuperview];[controls release];controls=nil;
 }
 static BOOL inControls(UIView *view,CGPoint point) {
