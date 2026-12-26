@@ -10,7 +10,7 @@
 @property(nonatomic,assign) BOOL oseAuto, oseRevealed;
 @property(nonatomic,retain) UIView *oseEdge;
 @property(nonatomic,assign) UITapGestureRecognizer *overviewTap;
-@property(nonatomic,assign) BOOL movingDockIcon;
+@property(nonatomic,assign) BOOL movingDockIcon, dockTurning, keepDockVisible;
 @property(nonatomic,retain) CADisplayLink *previewLink;
 @property(nonatomic,retain) NSMutableArray *pendingPreviews;
 @property(nonatomic,assign) CFTimeInterval entryTime, firstTick, setupDuration, ipcDuration;
@@ -75,6 +75,23 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
         tap.state!=UIGestureRecognizerStateRecognized || self.slider.dragging || self.slider.decelerating) return;
     if (self.slider.currentPane) [self setMissionControlActive:NO animated:YES];
 }
+- (BOOL)oseBeginDockRotation {
+    if (!self.dockTurning) {
+        self.keepDockVisible=self.launchpadActive || self.missionControlActive || self.movingDockIcon ||
+            (self.oseAuto ? self.oseRevealed : self.slider.currentPane.showsDock);
+        self.dockTurning=YES;
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(oseDismiss) object:nil];
+    }
+    return self.keepDockVisible;
+}
+- (void)oseEndDockRotation {
+    self.dockTurning=NO;
+    if (self.dock.superview==self.view) [self.slider updateDockPosition];
+    if (self.oseAuto && self.oseRevealed && !self.movingDockIcon) {
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(oseDismiss) object:nil];
+        [self performSelector:@selector(oseDismiss) withObject:nil afterDelay:3.0];
+    }
+}
 - (void)oseMovingDockIcon:(BOOL)moving {
     if (self.movingDockIcon==moving) return;
     self.movingDockIcon=moving;
@@ -84,7 +101,7 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 }
 
 - (void)oseDismiss {
-    if (self.movingDockIcon) return;
+    if (self.movingDockIcon || self.dockTurning) return;
     self.oseRevealed=NO;
     [UIView animateWithDuration:0.23 delay:0 options:UIViewAnimationOptionBeginFromCurrentState|UIViewAnimationOptionCurveEaseIn
         animations:^{ [self.slider updateDockPosition]; } completion:nil];
@@ -122,13 +139,20 @@ static void OSEPrefsChanged(CFNotificationCenterRef center,void *observer,CFStri
 - (BOOL)oseUsesAutomaticDock { return self.oseAuto && self.dock; }
 
 - (void)setDockPercentage:(float)percentage{
+    if (self.dockTurning && self.dock.superview==self.view) {
+        CGRect frame=self.dock.frame;
+        CGSize bounds=self.view.bounds.size;
+        frame.origin.y=OSEDockTop(bounds.width,bounds.height,frame.size.height,self.keepDockVisible,YES);
+        if (!CGRectEqualToRect(frame,self.dock.frame)) self.dock.frame=frame;
+        return;
+    }
     if (self.oseAuto && self.dock) {
         OSEDockMode mode=OSEMode(1,self.launchpadActive || self.missionControlActive,self.slider.currentPane.showsDock,self.oseRevealed);
         if (self.oseEdge.hidden != (mode!=OSEHidden)) self.oseEdge.hidden=(mode!=OSEHidden);
         if(mode!=OSERevealed) self.oseRevealed=NO;
         if(self.dock.superview!=self.view) return;
         CGRect r=self.dock.frame;
-        r.origin.y=CGRectGetHeight(self.view.bounds) - ((mode==OSEOverview || mode==OSERevealed) ? r.size.height : -6);
+        r.origin.y=OSEDockTop(self.view.bounds.size.width,self.view.bounds.size.height,r.size.height,mode==OSEOverview || mode==OSERevealed,NO);
         if (!CGRectEqualToRect(self.dock.frame,r)) self.dock.frame=r;
         return;
     }

@@ -42,6 +42,44 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 
 %end
 
+static UIImageView *dockDragImage;
+static unsigned dockRotation;
+static BOOL rotatingDock, dockWasHidden, dockMasked;
+
+static void finishDockRotation(unsigned token) {
+    if (!rotatingDock || token!=dockRotation) return;
+    OSViewController *vc=[OSViewController sharedInstance];
+    BOOL animations=[UIView areAnimationsEnabled];
+    [UIView setAnimationsEnabled:NO];
+    @try {
+        [vc oseEndDockRotation];
+        [vc.dock layoutIfNeeded];
+    } @finally {
+        if (dockMasked) vc.dock.hidden=dockWasHidden;
+        dockDragImage.hidden=NO;
+        rotatingDock=NO;
+        [UIView setAnimationsEnabled:animations];
+    }
+}
+
+static unsigned maskRotatingDock(NSTimeInterval duration) {
+    OSViewController *vc=[OSViewController sharedInstance];
+    if (!vc.dock) return 0;
+    if (!rotatingDock) dockWasHidden=vc.dock.hidden;
+    rotatingDock=YES;
+    dockMasked=![vc oseBeginDockRotation];
+    if (dockMasked) {
+        vc.dock.hidden=YES;
+        dockDragImage.hidden=YES;
+        [vc.slider updateDockPosition];
+    }
+    unsigned token=++dockRotation;
+    // Also recover from interrupted rotations with no animation completion.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((duration+0.15)*NSEC_PER_SEC)),
+        dispatch_get_main_queue(),^{finishDockRotation(token);});
+    return token;
+}
+
 %hook SBUIController
 
 
@@ -81,7 +119,13 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 
 
 
+- (void)window:(id)window willRotateToInterfaceOrientation:(int)orientation duration:(double)duration {
+    maskRotatingDock(duration);
+    %orig;
+}
+
 - (void)window:(id)arg1 willAnimateRotationToInterfaceOrientation:(int)arg2 duration:(double)arg3{
+    unsigned token=maskRotatingDock(arg3);
 	%orig;
 
 
@@ -113,7 +157,7 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 		[osView setFrame:[[UIScreen mainScreen] bounds]];
 		[[objc_getClass("SBIconController") sharedInstance] willAnimateRotationToInterfaceOrientation:arg2 duration:arg3];
 	}completion:^(BOOL finished){
-
+        if (finished && token) dispatch_async(dispatch_get_main_queue(),^{finishDockRotation(token);});
     }];
 
 	[[OSSlider sharedInstance] willRotateToInterfaceOrientation:arg2 duration:arg3];
@@ -551,7 +595,6 @@ extern "C" CFTypeRef SecTaskCopyValueForEntitlement(/*SecTaskRef*/void* task, CF
 
 // SpringBoard moves the grabbed icon into its own content view, which
 // is transparent outside Launchpad. Mirror just that icon during the drag.
-static UIImageView *dockDragImage;
 static SBIconView *dockDragSource;
 
 static SBIconView *dockIconForItem(UIView *container,id item) {
@@ -576,7 +619,7 @@ static void finishDockDrag(void) {
 }
 
 static void beginDockDrag(SBIconView *icon) {
-    if (!icon || dockDragSource==icon) return;
+    if (rotatingDock || !icon || dockDragSource==icon) return;
     OSViewController *vc=[OSViewController sharedInstance];
     if (vc.launchpadActive || vc.launchpadAnimating || ![icon isDescendantOfView:vc.dock]) return;
     CGSize size=icon.bounds.size;
